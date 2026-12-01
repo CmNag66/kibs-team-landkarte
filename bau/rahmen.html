@@ -55,6 +55,8 @@
   .so p { margin: 6px 0 0; color: #DCE8EE; font-size: 15px; line-height: 1.45; }
   .so code { color: #FFBD59; }
   footer { text-align: center; color: #7F9BAA; font-size: 13px; padding: 0 24px 32px; }
+  #funkstille { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 10px 16px; border-radius: 12px; background: #0A3A52; border: 1px solid #FFBD59; color: #fff; font-size: 14px; }
+  #funkstille[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -86,18 +88,7 @@
   </section>
 </div>
 <footer>Jede Karte ist eine eigene Datei in <code>karten/</code>. Gebaut mit Claude Code, gespeichert auf GitHub, veröffentlicht von Vercel.</footer>
-<script>
-  // Lädt die Wand alle 10 Sekunden neu, ohne Flackern. Neue Karten fliegen rein.
-  setInterval(async () => {
-    try {
-      const r = await fetch(location.pathname + "?t=" + Date.now(), { cache: "no-store" });
-      const doc = new DOMParser().parseFromString(await r.text(), "text/html");
-      for (const id of ["wand", "zahl", "zuletzt"]) {
-        const neu = doc.getElementById(id), alt = document.getElementById(id);
-        if (neu && alt && neu.innerHTML !== alt.innerHTML) alt.innerHTML = neu.innerHTML;
-      }
-    } catch (e) {}
-  }, 10000);
-</script>
+<p id="funkstille" hidden>Verbindung verloren. Die Wand lädt weiter, sobald sie wieder erreichbar ist.</p>
+<script src="/wand.js"></script>
 </body>
 </html>
