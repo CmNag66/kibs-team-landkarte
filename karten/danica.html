@@ -1,0 +1,19 @@
+<article id="karte-danica">
+  <style>
+    #karte-danica { position: relative; overflow: hidden; background-color: #3B1F14 !important; background-image: repeating-linear-gradient(90deg, transparent 0 58px, rgba(0,0,0,.35) 58px 60px, rgba(255,255,255,.06) 60px 61px), repeating-linear-gradient(0deg, transparent 0 58px, rgba(0,0,0,.35) 58px 60px, rgba(255,255,255,.06) 60px 61px), linear-gradient(150deg, #5C2E1A 0%, #3B1F14 55%, #2A140C 100%) !important; border: 3px solid #D4AF37 !important; color: #F6E7D2 !important; box-shadow: 0 0 10px rgba(212,175,55,.35), inset 0 0 0 1px rgba(255,230,160,.35); transition: transform .4s ease, box-shadow .4s ease; }
+    #karte-danica::before { content: "🍫"; position: absolute; right: 12px; top: 8px; font-size: 2.6em; animation: danica-wippen 3s ease-in-out infinite; transform-origin: bottom center; z-index: 1; }
+    #karte-danica::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 40%; background: linear-gradient(100deg, transparent 0%, rgba(255,223,140,.08) 35%, rgba(255,236,180,.28) 50%, rgba(255,223,140,.08) 65%, transparent 100%); transform: skewX(-15deg); animation: danica-glanz 6s ease-in-out infinite; pointer-events: none; }
+    #karte-danica .rolle { color: #E9C55B !important; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 12px; position: relative; z-index: 1; }
+    #karte-danica h2 { color: #FFF4E0 !important; font-size: 2.1em; text-shadow: 0 0 10px rgba(233,166,90,.55), 0 2px 0 #2A140C; position: relative; z-index: 1; }
+    #karte-danica p { color: #F6E7D2 !important; position: relative; z-index: 1; }
+    #karte-danica p:last-of-type::after { content: "☕ Darcy hat alles im Griff"; display: block; margin-top: .6em; color: #E9A65A; font-style: italic; font-weight: 600; }
+    #karte-danica:hover { transform: translateY(-6px) rotate(-1deg) scale(1.03); box-shadow: 0 0 26px rgba(212,175,55,.75), 0 14px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,230,160,.6); }
+    #karte-danica:hover::after { animation-duration: 1.6s; }
+    #karte-danica:hover::before { animation-duration: .6s; }
+    @keyframes danica-glanz { 0% { left: -60%; } 60%, 100% { left: 130%; } }
+    @keyframes danica-wippen { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg) translateY(-3px); } }
+  </style>
+  <p class="rolle">Chocolate Lover</p>
+  <h2>Danica</h2>
+  <p>Ich arbeite an Darcy, meinem persönlichen Chief of Staff.</p>
+</article>
