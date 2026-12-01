@@ -1,6 +1,6 @@
 <article id="karte-sophia">
   <style>
-    #karte-sophia {
+    #karte-sophia#karte-sophia {
       position: relative;
       overflow: hidden;
       padding: 1.8rem 1.5rem 1.6rem;
@@ -11,7 +11,7 @@
       box-shadow: 0 10px 28px rgba(47, 95, 97, 0.16);
       transition: transform 0.4s cubic-bezier(.34, 1.56, .64, 1), box-shadow 0.4s ease;
     }
-    #karte-sophia::before {
+    #karte-sophia#karte-sophia::before {
       content: "";
       position: absolute;
       top: -60px;
@@ -23,7 +23,7 @@
       animation: sophia-schweben 9s ease-in-out infinite;
       pointer-events: none;
     }
-    #karte-sophia::after {
+    #karte-sophia#karte-sophia::after {
       content: "";
       position: absolute;
       left: 0;
@@ -35,18 +35,18 @@
       animation: sophia-band 6s linear infinite;
       pointer-events: none;
     }
-    #karte-sophia > * {
+    #karte-sophia#karte-sophia > * {
       position: relative;
       z-index: 1;
     }
-    #karte-sophia:hover {
+    #karte-sophia#karte-sophia:hover {
       transform: translateY(-8px);
       box-shadow: 0 20px 40px rgba(47, 95, 97, 0.28);
     }
-    #karte-sophia:hover::before {
+    #karte-sophia#karte-sophia:hover::before {
       animation-duration: 3s;
     }
-    #karte-sophia .rolle {
+    #karte-sophia#karte-sophia .rolle {
       display: inline-block;
       margin: 0 0 0.7rem;
       padding: 0.3rem 0.75rem;
@@ -58,13 +58,13 @@
       color: #24393b;
       background: #a2c7c7;
     }
-    #karte-sophia h2 {
+    #karte-sophia#karte-sophia h2 {
       margin: 0 0 0.8rem;
       font-size: 2.5rem;
       line-height: 1.1;
       color: #2f5f61;
     }
-    #karte-sophia h2::after {
+    #karte-sophia#karte-sophia h2::after {
       content: "";
       display: block;
       width: 48px;
@@ -74,13 +74,13 @@
       background: #a2c7c7;
       transition: width 0.5s ease;
     }
-    #karte-sophia:hover h2::after {
+    #karte-sophia#karte-sophia:hover h2::after {
       width: 120px;
     }
-    #karte-sophia p {
+    #karte-sophia#karte-sophia p {
       line-height: 1.55;
     }
-    #karte-sophia a {
+    #karte-sophia#karte-sophia a {
       display: inline-block;
       padding: 0.45rem 1rem;
       border-radius: 999px;
@@ -90,7 +90,7 @@
       background: #2f5f61;
       transition: background 0.3s ease, color 0.3s ease, transform 0.3s ease;
     }
-    #karte-sophia a:hover {
+    #karte-sophia#karte-sophia a:hover {
       color: #24393b;
       background: #a2c7c7;
       transform: translateX(4px);
@@ -103,8 +103,8 @@
       to { background-position: 300% 0; }
     }
     @media (prefers-reduced-motion: reduce) {
-      #karte-sophia::before,
-      #karte-sophia::after { animation: none; }
+      #karte-sophia#karte-sophia::before,
+      #karte-sophia#karte-sophia::after { animation: none; }
     }
   </style>
   <p class="rolle">Marketing- &amp; Eventmanagerin · Rotonda Business Club</p>
