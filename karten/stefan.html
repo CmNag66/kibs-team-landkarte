@@ -1,17 +1,21 @@
 <article id="karte-stefan">
   <style>
-    #karte-stefan { position: relative; overflow: hidden; background: radial-gradient(circle at 15% 10%, #2a8a8f 0%, #0e5c63 45%, #073b40 100%) !important; border: 2px solid #4fb3b5 !important; color: #e8f6f6 !important; transition: transform .35s ease, box-shadow .35s ease; }
-    #karte-stefan::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .18), transparent); transform: skewX(-20deg); animation: stefan-glanz 6s ease-in-out infinite; pointer-events: none; }
-    #karte-stefan .rolle { color: #9fdcdc; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 12px; }
-    #karte-stefan h2 { color: #ffffff !important; font-size: 2.1em; }
-    #karte-stefan h2::after { content: " ◆"; color: #6fd0d0; display: inline-block; font-size: .6em; vertical-align: middle; animation: stefan-pulsieren 3s ease-in-out infinite; }
-    #karte-stefan p { color: #e8f6f6; }
-    #karte-stefan:hover { transform: translateY(-5px); box-shadow: 0 12px 28px rgba(7, 59, 64, .55), 0 0 0 3px rgba(79, 179, 181, .35); }
-    @keyframes stefan-glanz { 0%, 60% { left: -60%; } 100% { left: 130%; } }
-    @keyframes stefan-pulsieren { 0%, 100% { opacity: .5; transform: scale(1); } 50% { opacity: 1; transform: scale(1.3); } }
-    @media (prefers-reduced-motion: reduce) { #karte-stefan::after, #karte-stefan h2::after { animation: none; } }
+    #karte-stefan { position: relative; overflow: hidden; isolation: isolate; background: linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, .22) calc(50% - 1px), rgba(255, 255, 255, .22) calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(0deg, transparent calc(50% - 1px), rgba(255, 255, 255, .22) calc(50% - 1px), rgba(255, 255, 255, .22) calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(160deg, #11707a 0%, #0b555d 55%, #063a40 100%) !important; border: 3px solid #d7f23a !important; box-shadow: inset 0 0 0 8px #0b555d, inset 0 0 0 10px rgba(255, 255, 255, .55); color: #f2fbfb !important; transition: transform .3s ease, box-shadow .3s ease; }
+    #karte-stefan > * { position: relative; z-index: 2; }
+    #karte-stefan::before, #karte-stefan::after { content: ""; position: absolute; z-index: 1; width: 34px; height: 34px; border-radius: 50%; pointer-events: none; opacity: .55; background: radial-gradient(circle 20px at -7px 50%, transparent 16px, #ffffff 16px, #ffffff 18.5px, transparent 18.5px), radial-gradient(circle 20px at 41px 50%, transparent 16px, #ffffff 16px, #ffffff 18.5px, transparent 18.5px), radial-gradient(circle at 32% 30%, #f3ff7a 0%, #d7f23a 45%, #a6c21c 100%); box-shadow: 0 6px 10px rgba(0, 0, 0, .3); }
+    #karte-stefan::before { animation: stefan-ballwechsel 7s linear infinite; }
+    #karte-stefan::after { width: 24px; height: 24px; opacity: .4; animation: stefan-ballwechsel 9s linear -4s infinite reverse; }
+    #karte-stefan .rolle { display: inline-block; background: #d7f23a; color: #063a40; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-size: 12px; padding: 3px 10px; transform: skewX(-12deg); }
+    #karte-stefan h2 { color: #ffffff !important; font-size: 2.3em; font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; text-shadow: 3px 3px 0 rgba(0, 0, 0, .25); }
+    #karte-stefan h2::after { content: " 🎾"; display: inline-block; font-size: .6em; vertical-align: middle; animation: stefan-drall 2.5s ease-in-out infinite; }
+    #karte-stefan p { color: #f2fbfb; }
+    #karte-stefan p strong { color: #d7f23a; }
+    #karte-stefan:hover { transform: translateY(-6px) rotate(-1deg); box-shadow: inset 0 0 0 8px #0b555d, inset 0 0 0 10px rgba(255, 255, 255, .55), 0 14px 30px rgba(6, 58, 64, .55), 0 0 18px rgba(215, 242, 58, .45); }
+    @keyframes stefan-ballwechsel { 0% { left: -12%; top: 20%; transform: rotate(0deg); } 25% { left: 22%; top: 78%; } 50% { left: 50%; top: 12%; } 75% { left: 78%; top: 78%; } 100% { left: 108%; top: 25%; transform: rotate(1080deg); } }
+    @keyframes stefan-drall { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-8px) rotate(200deg); } }
+    @media (prefers-reduced-motion: reduce) { #karte-stefan::before, #karte-stefan::after, #karte-stefan h2::after { animation: none; } #karte-stefan::before { right: 10%; top: 15%; } #karte-stefan::after { right: 20%; bottom: 15%; } }
   </style>
   <p class="rolle">Teilnehmer · Modul 4</p>
   <h2>Stefan</h2>
-  <p>Ich möchte eine App für Trainer entwickeln, damit sie das Training unserer Kinder und Jugendlichen nach Förderkriterien für Athletiktraining und Tennistraining dokumentieren können, sowie die Erfüllung von Matchvorgaben einstellen können.</p>
+  <p><strong>Weniger Zettel, mehr Training:</strong> Meine App hilft Trainern, das Athletik- und Tennistraining unserer Kinder und Jugendlichen nach Förderkriterien zu dokumentieren und Matchvorgaben im Blick zu behalten.</p>
 </article>
