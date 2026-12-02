@@ -1,0 +1,27 @@
+<article id="karte-kerstin-v2">
+  <style>
+    #karte-kerstin-v2 { position: relative; overflow: hidden; color: #ffffff !important; border: 3px solid #009fe3 !important; background: linear-gradient(135deg, #002b5c 0%, #003c7e 45%, #0073c2 100%) !important; transition: transform .35s ease, box-shadow .35s ease; animation: kerstin-v2-glow 3s ease-in-out infinite; }
+    #karte-kerstin-v2::before { content: ""; position: absolute; top: -60%; left: -40%; width: 40%; height: 220%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); transform: rotate(20deg); animation: kerstin-v2-glanz 5s ease-in-out infinite; pointer-events: none; }
+    #karte-kerstin-v2::after { content: "🔍"; position: absolute; right: 14px; bottom: 8px; font-size: 3em; transform-origin: 30% 30%; animation: kerstin-v2-suchen 4s ease-in-out infinite; }
+    #karte-kerstin-v2 .rolle { display: inline-block; background: #009fe3; color: #ffffff !important; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; position: relative; }
+    #karte-kerstin-v2 .rolle::after { content: " ✦"; display: inline-block; animation: kerstin-v2-funkeln 1.8s ease-in-out infinite; }
+    #karte-kerstin-v2 h2 { color: #ffffff !important; font-size: 2em; position: relative; text-shadow: 0 2px 0 #002b5c; }
+    #karte-kerstin-v2 h2::before { content: "🦸‍♀️ "; display: inline-block; animation: kerstin-v2-flug 2.6s ease-in-out infinite; }
+    #karte-kerstin-v2 h2::after { content: "Dozent:innen gesucht!"; display: block; margin-top: 4px; width: fit-content; background: #ffffff; color: #003c7e; font-size: .38em; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 10px; border-radius: 4px; transform: rotate(-2deg); animation: kerstin-v2-wackeln 2.4s ease-in-out infinite; }
+    #karte-kerstin-v2 p { color: #eaf6ff !important; position: relative; }
+    #karte-kerstin-v2 a { color: #ffffff !important; font-weight: 700; text-decoration: none; border-bottom: 2px solid #009fe3; transition: background .25s, color .25s; }
+    #karte-kerstin-v2 a:hover { background: #009fe3; }
+    #karte-kerstin-v2:hover { transform: translateY(-6px) rotate(-1deg); box-shadow: 0 14px 30px rgba(0,60,126,.55); }
+    #karte-kerstin-v2:hover::after { animation-duration: .8s; }
+    #karte-kerstin-v2:hover h2::before { animation-duration: .6s; }
+    @keyframes kerstin-v2-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(0,159,227,.55); } 50% { box-shadow: 0 0 22px 4px rgba(0,159,227,.55); } }
+    @keyframes kerstin-v2-glanz { 0% { left: -50%; } 55%, 100% { left: 130%; } }
+    @keyframes kerstin-v2-suchen { 0%, 100% { transform: translate(0, 0) rotate(-10deg); } 25% { transform: translate(-28px, -6px) rotate(8deg); } 50% { transform: translate(-48px, 4px) rotate(-6deg); } 75% { transform: translate(-20px, -10px) rotate(10deg); } }
+    @keyframes kerstin-v2-funkeln { 0%, 100% { transform: scale(1) rotate(0); opacity: .6; } 50% { transform: scale(1.5) rotate(180deg); opacity: 1; } }
+    @keyframes kerstin-v2-flug { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-5px) rotate(6deg); } }
+    @keyframes kerstin-v2-wackeln { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg) scale(1.05); } }
+  </style>
+  <p class="rolle">Recruitingheldin</p>
+  <h2>Kerstin</h2>
+  <p>Ich baue eine Recruiting-Website für Dozent:innen, die direkt auf unserer Homepage lebt und neue Lehrkräfte für uns begeistert.</p>
+</article>
