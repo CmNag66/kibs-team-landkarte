@@ -99,43 +99,64 @@
       47%, 90% { transform: scale(1); opacity: 1; }
       97%, 100% { transform: scale(0); opacity: 0; }
     }
+    /* Name und Beschreibung liegen über dem Konfetti, damit sie lesbar bleiben */
+    #karte-malte h2, #karte-malte p:last-of-type { position: relative; z-index: 1; }
     /* Konfetti in den Hausfarben, steigt vom Ende des Heizkreises auf */
-    #karte-malte p:last-of-type::after {
+    #karte-malte .rolle::before {
       content: "";
       position: absolute;
-      right: 14px;
-      bottom: 14px;
-      width: 150px;
-      height: 110px;
+      right: 6px;
+      bottom: 10px;
+      width: 230px;
+      height: 160px;
       pointer-events: none;
-      transform-origin: 90% 100%;
+      transform-origin: 85% 100%;
       background:
-        radial-gradient(circle at 92% 70%, #206D56 0 3px, transparent 3.5px),
-        radial-gradient(circle at 78% 40%, #71B280 0 3px, transparent 3.5px),
-        radial-gradient(circle at 60% 62%, #2D4D5D 0 2.5px, transparent 3px),
-        radial-gradient(circle at 85% 15%, #709D8E 0 3.5px, transparent 4px),
-        radial-gradient(circle at 45% 30%, #206D56 0 2.5px, transparent 3px),
-        radial-gradient(circle at 98% 35%, #2D4D5D 0 3px, transparent 3.5px),
-        radial-gradient(circle at 30% 70%, #71B280 0 2px, transparent 2.5px),
-        radial-gradient(circle at 68% 10%, #206D56 0 2px, transparent 2.5px),
-        radial-gradient(circle at 15% 45%, #709D8E 0 2.5px, transparent 3px),
-        radial-gradient(circle at 52% 85%, #71B280 0 3px, transparent 3.5px);
+        radial-gradient(circle at 34% 43%, #206D56 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 96% 55%, #71B280 0 5px, transparent 5.5px),
+        radial-gradient(circle at 23% 16%, #2D4D5D 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 6% 56%, #709D8E 0 5.5px, transparent 6.0px),
+        radial-gradient(circle at 41% 12%, #206D56 0 4px, transparent 4.5px),
+        radial-gradient(circle at 70% 73%, #71B280 0 4.5px, transparent 5.0px),
+        radial-gradient(circle at 39% 27%, #2D4D5D 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 37% 32%, #709D8E 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 86% 38%, #206D56 0 4.5px, transparent 5.0px),
+        radial-gradient(circle at 28% 26%, #71B280 0 4.5px, transparent 5.0px),
+        radial-gradient(circle at 41% 85%, #2D4D5D 0 6px, transparent 6.5px),
+        radial-gradient(circle at 51% 16%, #709D8E 0 5.5px, transparent 6.0px),
+        radial-gradient(circle at 47% 90%, #206D56 0 5px, transparent 5.5px),
+        radial-gradient(circle at 68% 36%, #71B280 0 4px, transparent 4.5px),
+        radial-gradient(circle at 35% 65%, #2D4D5D 0 4.5px, transparent 5.0px),
+        radial-gradient(circle at 15% 75%, #709D8E 0 4.5px, transparent 5.0px),
+        radial-gradient(circle at 4% 42%, #206D56 0 5.5px, transparent 6.0px),
+        radial-gradient(circle at 94% 44%, #71B280 0 5.5px, transparent 6.0px),
+        radial-gradient(circle at 28% 57%, #2D4D5D 0 5px, transparent 5.5px),
+        radial-gradient(circle at 80% 41%, #709D8E 0 5px, transparent 5.5px),
+        radial-gradient(circle at 61% 25%, #206D56 0 4px, transparent 4.5px),
+        radial-gradient(circle at 43% 38%, #71B280 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 14% 10%, #2D4D5D 0 5px, transparent 5.5px),
+        radial-gradient(circle at 84% 40%, #709D8E 0 5.5px, transparent 6.0px),
+        radial-gradient(circle at 72% 87%, #206D56 0 5px, transparent 5.5px),
+        radial-gradient(circle at 93% 48%, #71B280 0 4px, transparent 4.5px),
+        radial-gradient(circle at 90% 30%, #2D4D5D 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 56% 30%, #709D8E 0 6px, transparent 6.5px);
       opacity: 0;
       animation: malte-konfetti 9s ease-out infinite;
     }
     @keyframes malte-konfetti {
-      0%, 38% { opacity: 0; transform: translateY(20px) scale(.3); }
-      41% { opacity: 1; transform: translateY(4px) scale(.7); }
-      62% { opacity: 0; transform: translateY(-34px) scale(1.15); }
-      100% { opacity: 0; transform: translateY(-34px) scale(1.15); }
+      0%, 38% { opacity: 0; transform: translateY(30px) scale(.25); }
+      41% { opacity: 1; transform: translateY(6px) scale(.7); }
+      52% { opacity: 1; transform: translateY(-22px) scale(1.1); }
+      66% { opacity: 0; transform: translateY(-50px) scale(1.3); }
+      100% { opacity: 0; transform: translateY(-50px) scale(1.3); }
     }
     @media (prefers-reduced-motion: reduce) {
       #karte-malte::after { animation: none; background-size: 100% 100%, auto; }
       #karte-malte::before, #karte-malte .rolle::after { animation: none; }
-      #karte-malte p:last-of-type::after { display: none; }
+      #karte-malte .rolle::before { display: none; }
     }
   </style>
-  <p class="rolle">Teilnehmer Modul 4</p>
+  <p class="rolle">Grunwald GmbH</p>
   <h2>Malte</h2>
   <p>Ich baue mit Claude eine Python-Anwendung zur Auslegung von Fußbodenheizungen. Sie läuft im lokalen Netzwerk und spricht Claude über die API an – seit dem 4.12. live!</p>
 </article>
