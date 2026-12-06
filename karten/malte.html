@@ -41,7 +41,7 @@
     }
     #karte-malte p { color: #3D3E40; }
     /* Erfolgs-Animation, alle Teile im selben 6-s-Takt:
-       Heizkreis füllt sich → Konfetti steigt auf, „✓ live“ erscheint → kurze Pause → von vorn */
+       Heizkreis füllt sich → Konfetti steigt auf, „✓ Pilot“ erscheint → kurze Pause → von vorn */
     #karte-malte::after {
       content: "";
       position: absolute;
@@ -64,7 +64,7 @@
       100% { background-size: 0% 100%, auto; opacity: 1; }
     }
     #karte-malte .rolle::after {
-      content: "✓ live";
+      content: "✓ Pilot";
       position: absolute;
       top: 18px;
       right: 18px;
@@ -100,7 +100,7 @@
       display: block;
       width: 72px;
       height: 58px;
-      margin-top: 14px;
+      margin: 14px auto 0;
       background:
         radial-gradient(circle, #71B280 0 1.5px, transparent 2px) 60px 4px / 6px 6px no-repeat,
         linear-gradient(#2D4D5D, #2D4D5D) 4px 4px / 64px 6px no-repeat,
