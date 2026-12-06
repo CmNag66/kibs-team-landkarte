@@ -94,6 +94,24 @@
     }
     /* Name und Beschreibung liegen über dem Konfetti, damit sie lesbar bleiben */
     #karte-malte h2, #karte-malte p:last-of-type { position: relative; z-index: 1; }
+    /* Piktogramm unter dem Text: Monitor mit Anwendung (Titelleiste, Seitenleiste, Heizkreise als grüne Linien), nur aus CSS-Flächen */
+    #karte-malte p:last-of-type::after {
+      content: "";
+      display: block;
+      width: 72px;
+      height: 58px;
+      margin-top: 14px;
+      background:
+        radial-gradient(circle, #71B280 0 1.5px, transparent 2px) 60px 4px / 6px 6px no-repeat,
+        linear-gradient(#2D4D5D, #2D4D5D) 4px 4px / 64px 6px no-repeat,
+        linear-gradient(#709D8E, #709D8E) 4px 10px / 14px 32px no-repeat,
+        repeating-linear-gradient(to bottom, #71B280 0 2px, transparent 2px 6px) 22px 15px / 42px 24px no-repeat,
+        linear-gradient(#FFFFFF, #FFFFFF) 4px 4px / 64px 38px no-repeat,
+        linear-gradient(#2D4D5D, #2D4D5D) 0 0 / 72px 46px no-repeat,
+        linear-gradient(#2D4D5D, #2D4D5D) 32px 46px / 8px 7px no-repeat,
+        linear-gradient(#2D4D5D, #2D4D5D) 20px 53px / 32px 4px no-repeat;
+      border-radius: 3px;
+    }
     /* Konfetti in den Hausfarben, steigt vom Ende des Heizkreises auf */
     #karte-malte .rolle::before {
       content: "";
