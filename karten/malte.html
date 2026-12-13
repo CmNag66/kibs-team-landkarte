@@ -41,7 +41,7 @@
     }
     #karte-malte p { color: #3D3E40; }
     /* Erfolgs-Animation, alle Teile im selben 6-s-Takt:
-       Heizkreis füllt sich → Konfetti steigt auf, „✓ Pilot“ erscheint → kurze Pause → von vorn */
+       Heizkreis füllt sich → Konfetti von beiden Seiten, Lichtband und Randleuchten, Name glänzt, „✓ Pilot“ erscheint → kurze Pause → von vorn */
     #karte-malte::after {
       content: "";
       position: absolute;
@@ -130,6 +130,68 @@
       97% { background-size: 6px 6px, 64px 6px, 14px 32px, 42px 2px, 34px 2px, 40px 2px, 28px 2px, 64px 38px, 72px 46px, 8px 7px, 32px 4px }
       100% { background-size: 6px 6px, 64px 6px, 14px 32px, 0px 2px, 0px 2px, 0px 2px, 0px 2px, 64px 38px, 72px 46px, 8px 7px, 32px 4px }
     }
+    /* Großer Moment beim Go-live: Lichtband fährt über die Karte, Rand leuchtet grün auf */
+    #karte-malte::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: linear-gradient(110deg, transparent 38%, rgba(113, 178, 128, .28) 47%, rgba(255, 255, 255, .6) 50%, rgba(113, 178, 128, .28) 53%, transparent 62%) 100% 0 / 300% 100% no-repeat;
+      animation: malte-glanz 6s ease-out infinite;
+    }
+    @keyframes malte-glanz {
+      0%, 38%  { background-position: 100% 0; box-shadow: inset 0 0 0 0 rgba(113, 178, 128, 0); }
+      43%      { box-shadow: inset 0 0 0 4px rgba(113, 178, 128, .75); }
+      60%      { background-position: 0% 0; box-shadow: inset 0 0 0 0 rgba(113, 178, 128, 0); }
+      100%     { background-position: 0% 0; box-shadow: inset 0 0 0 0 rgba(113, 178, 128, 0); }
+    }
+    /* Der Name glänzt kurz grün auf, wenn das Lichtband vorbeikommt */
+    #karte-malte h2 {
+      background: linear-gradient(100deg, #2D4D5D 0%, #2D4D5D 42%, #71B280 48%, #206D56 52%, #2D4D5D 58%, #2D4D5D 100%) 100% 0 / 300% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: malte-name 6s ease-out infinite;
+    }
+    @keyframes malte-name {
+      0%, 40% { background-position: 100% 0; }
+      58%, 100% { background-position: 0% 0; }
+    }
+    /* Zweite Konfetti-Salve von links, hinter dem Namen */
+    #karte-malte h2::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      left: -14px;
+      top: 10px;
+      width: 190px;
+      height: 130px;
+      pointer-events: none;
+      transform-origin: 15% 100%;
+      background:
+        radial-gradient(circle at 74% 64%, #71B280 0 4.5px, transparent 5.0px),
+        radial-gradient(circle at 68% 80%, #206D56 0 4.5px, transparent 5.0px),
+        radial-gradient(circle at 26% 70%, #709D8E 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 83% 83%, #2D4D5D 0 4.5px, transparent 5.0px),
+        radial-gradient(circle at 15% 62%, #71B280 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 21% 16%, #206D56 0 4px, transparent 4.5px),
+        radial-gradient(circle at 91% 86%, #709D8E 0 5px, transparent 5.5px),
+        radial-gradient(circle at 79% 55%, #2D4D5D 0 3px, transparent 3.5px),
+        radial-gradient(circle at 86% 83%, #71B280 0 4.5px, transparent 5.0px),
+        radial-gradient(circle at 82% 6%, #206D56 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 11% 12%, #709D8E 0 5px, transparent 5.5px),
+        radial-gradient(circle at 27% 35%, #2D4D5D 0 3px, transparent 3.5px),
+        radial-gradient(circle at 6% 64%, #71B280 0 5px, transparent 5.5px),
+        radial-gradient(circle at 59% 80%, #206D56 0 4px, transparent 4.5px),
+        radial-gradient(circle at 69% 34%, #709D8E 0 3.5px, transparent 4.0px),
+        radial-gradient(circle at 66% 5%, #2D4D5D 0 4px, transparent 4.5px),
+        radial-gradient(circle at 61% 88%, #71B280 0 3px, transparent 3.5px),
+        radial-gradient(circle at 55% 75%, #206D56 0 4px, transparent 4.5px);
+      opacity: 0;
+      animation: malte-konfetti 6s ease-out .25s infinite;
+    }
     /* Konfetti in den Hausfarben, steigt vom Ende des Heizkreises auf */
     #karte-malte .rolle::before {
       content: "";
@@ -184,6 +246,8 @@
       #karte-malte .rolle::after { animation: none; }
       #karte-malte p:last-of-type::after { animation: none; }
       #karte-malte .rolle::before { display: none; }
+      #karte-malte::before, #karte-malte h2 { animation: none; }
+      #karte-malte h2::before { display: none; }
     }
   </style>
   <p class="rolle">Grunwald GmbH</p>
