@@ -4,6 +4,9 @@
   "installCommand": "",
   "buildCommand": "node bau/bauen.mjs",
   "outputDirectory": "_site",
+  "regions": [
+    "fra1"
+  ],
   "headers": [
     {
       "source": "/(.*)",

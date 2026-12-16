@@ -93,6 +93,8 @@ Danach im Vercel-Projekt unter *Deployments* das letzte Deployment neu bauen (�
 
 ## Sicherheit im Überblick
 
+- **Standort:** Datenbank in Frankfurt (Supabase `eu-central-1`), die Vercel-Funktionen laufen
+  ebenfalls in Frankfurt (`regions: ["fra1"]` in `vercel.json`).
 - **Zwei Türen:** Erst der Gruppen-Code (`middleware.js`), dann der Mail-Code. Es gibt keine
   Passwörter, die gestohlen oder wiederverwendet werden könnten.
 - **Die Datenbank entscheidet:** Row Level Security in `supabase/schema.sql`. Lesen darf die Wand,
