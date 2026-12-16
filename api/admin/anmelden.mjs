@@ -5,7 +5,9 @@
 import { EMAIL, fehler, herkunftPruefen, json, koerperLesen } from "../_lib/http.mjs";
 import { anfrage, konfig } from "../_lib/supabase.mjs";
 
-const HINWEIS = "Wenn die Adresse als Admin eingetragen ist, kommt gleich eine Mail mit einem Code.";
+const HINWEIS =
+  "Wenn die Adresse als Admin eingetragen ist, kommt gleich eine Mail mit einem Code. " +
+  "Kommt keine, in ein paar Minuten noch einmal versuchen.";
 
 export async function POST(request) {
   const k = konfig();
@@ -23,8 +25,8 @@ export async function POST(request) {
 
   try {
     const r = await anfrage(k, "/auth/v1/otp", { methode: "POST", koerper: { email, create_user: false } });
-    if (r.status === 429) return fehler(429, "Gerade zu viele Anfragen. Bitte in ein paar Minuten noch einmal.");
-    // Unbekannte Adressen lehnt Supabase ab. Das verraten wir nicht.
+    // Unbekannte Adressen lehnt Supabase ab (422), bekannte können an ein Wartelimit stoßen (429).
+    // Beides verraten wir nicht, sonst ließe sich ausprobieren, welche Adressen Konten haben.
     if (r.status >= 500) console.error("anmelden: Supabase antwortet mit Status", r.status);
   } catch (e) {
     console.error("anmelden:", e.message);

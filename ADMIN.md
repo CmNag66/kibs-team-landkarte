@@ -21,6 +21,11 @@ Browser ──► middleware.js (Gruppen-Code) ──► _site/ (Wand, /admin/)
 - `bau/wand.js` holt diesen Stand von `/api/wand` und setzt ihn beim Laden und alle 10 Sekunden ein.
 - Löschen blendet nur aus und lässt sich unter `/admin/` mit „Wiederherstellen“ rückgängig machen.
 
+> **Wichtig:** Ausblenden ist keine Moderation für heikle Inhalte. Eine ausgeblendete Karte aus
+> `karten/` steht weiter im Quelltext der Seite und ist kurz zu sehen, wenn `/api/wand` langsam
+> antwortet oder ausfällt. Steht in einer Karte etwas Vertrauliches (z. B. ein Kundenname), die
+> Datei auf GitHub ändern oder löschen.
+
 ## Einrichten (einmalig, etwa 20 Minuten)
 
 ### 1. Supabase-Projekt in Frankfurt anlegen
@@ -109,6 +114,21 @@ Danach im Vercel-Projekt unter *Deployments* das letzte Deployment neu bauen (�
   beginnen, sonst wirken sie auf andere Kacheln.
 - **Protokoll:** Jede Änderung schreibt ein Trigger in der Datenbank mit Person und Zeit in
   `admin_protokoll`. Über die Website lässt es sich weder fälschen noch löschen.
+- **Namen:** „Neue Kachel“ legt nur an, wenn der Name frei ist. „Bearbeiten“ ändert nur Kacheln,
+  die Admins angelegt haben. Karten aus `karten/` lassen sich über den Admin-Bereich nicht
+  überschreiben.
+- **Die Admin-Oberfläche selbst:** Die Vorschau läuft in einem abgeschotteten Bereich (Shadow DOM).
+  Das CSS einer Kachel kann die Knöpfe im Admin-Bereich nicht verändern.
+
+### Bekannte Grenzen
+
+- Supabase begrenzt Mails und Code-Versuche pro IP-Adresse. Alle Anfragen kommen über die
+  Vercel-Funktionen. Wer den Gruppen-Code kennt, könnte also mit vielen Anfragen das gemeinsame
+  Kontingent aufbrauchen. Admins müssten dann ein paar Minuten warten. Raten lässt sich ein
+  Code dabei nicht sinnvoll: 6 Ziffern, 10 Minuten gültig, wenige Versuche pro Minute.
+- Das CSS einer Admin-Kachel wirkt auf der Wand wie das CSS jeder anderen Karte. Regeln ohne
+  `#karte-<name>` vorn treffen auch andere Kacheln.
+- Ausblenden siehe Hinweis oben.
 
 ## Tests
 

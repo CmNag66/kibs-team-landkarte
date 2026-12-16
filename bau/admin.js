@@ -2,7 +2,7 @@
 // Anmeldung: Adresse eingeben, Code aus der Mail eingeben. Die Sitzung steckt in HttpOnly-Cookies,
 // dieses Skript sieht sie nie. Alles, was aus Daten kommt, wird als Text eingesetzt, nie als HTML,
 // außer in der Vorschau, und die läuft durch dieselbe Bereinigung wie auf dem Server.
-import { aufraeumen } from "/admin/aufraeumen.js";
+import { aufraeumen, GRENZE } from "/admin/aufraeumen.js";
 
 const $ = (id) => document.getElementById(id);
 const KARTE = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -76,7 +76,9 @@ function kachelBauen(karte, roh) {
   let inhalt = String(roh).trim();
   const aussen = /^<article\b[^>]*>([\s\S]*)<\/article\s*>$/i.exec(inhalt);
   if (aussen) inhalt = aussen[1];
-  return aufraeumen(`<article id="karte-${karte}">\n${aufraeumen(inhalt).trim()}\n</article>`);
+  const gewickelt = `<article id="karte-${karte}">\n${aufraeumen(inhalt).trim()}\n</article>`;
+  if (gewickelt.length > GRENZE) throw new RangeError(`${gewickelt.length} von höchstens ${GRENZE} Zeichen`);
+  return aufraeumen(gewickelt);
 }
 
 function titelAusHtml(html, ersatz) {
@@ -179,11 +181,20 @@ async function laden() {
 
   // Karten aus karten/*.html, so wie die Wand gebaut wurde.
   const doc = new DOMParser().parseFromString(seite, "text/html");
-  const datei = Array.from(doc.querySelectorAll("#wand > article[id^='karte-']")).map((a) => {
+  // Karten mit ungültigem oder doppeltem Namen (z. B. id="karte-Anna" oder kopiert und nicht
+  // umbenannt) lassen sich nicht verwalten. Sie bleiben, wo sie sind, und werden gemeldet,
+  // statt das Speichern für alle anderen zu blockieren.
+  const datei = [];
+  const unbrauchbar = [];
+  for (const a of doc.querySelectorAll("#wand > article[id^='karte-']")) {
     const karte = a.id.slice(6);
+    if (!KARTE.test(karte) || datei.some((d) => d.karte === karte)) {
+      unbrauchbar.push(a.id);
+      continue;
+    }
     const h = a.querySelector("h2");
-    return { karte, titel: (h && h.textContent.trim()) || karte, quelle: "datei" };
-  });
+    datei.push({ karte, titel: (h && h.textContent.trim()) || karte, quelle: "datei" });
+  }
   zustand.dateiKarten = new Set(datei.map((d) => d.karte));
   const zeilen = new Map((r.daten.karten || []).map((z) => [z.karte, z]));
 
@@ -211,6 +222,9 @@ async function laden() {
   $("reihenfolge-speichern").disabled = true;
   listeZeigen();
   protokollZeigen(r.daten.protokoll || []);
+  if (unbrauchbar.length) {
+    melden(`Nicht verwaltbar (Name ungültig oder doppelt): ${unbrauchbar.join(", ")}. Bitte die Datei in karten/ korrigieren.`, true);
+  }
 }
 
 function listeZeigen(fokus) {
@@ -257,9 +271,10 @@ function listeZeigen(fokus) {
     ul.append(li);
   });
   if (fokus) {
-    const ziel = ul.querySelector(`li[data-karte="${fokus.karte}"] button.${fokus.klasse}`);
+    const zeile = ul.querySelector(`li[data-karte="${CSS.escape(fokus.karte)}"]`);
+    const ziel = zeile && zeile.querySelector(`button.${fokus.klasse}`);
     if (ziel && !ziel.disabled) ziel.focus();
-    else if (ziel) ul.querySelector(`li[data-karte="${fokus.karte}"] button`).focus();
+    else if (zeile) zeile.querySelector("button").focus();
   }
 }
 
@@ -389,16 +404,34 @@ function vorschauZeigen() {
   const name = $("kachel-name").value.trim();
   const karte = KARTE.test(name) ? name : "name";
   $("hinweis-id").textContent = `#karte-${karte}`;
-  const ziel = $("vorschau");
+  // Eigener Schatten-Bereich: Das CSS der Kachel wirkt nur in der Vorschau, nicht auf die
+  // Admin-Oberfläche (sonst könnte eine Kachel z. B. Knöpfe verstecken).
+  const wirt = $("vorschau");
+  const ziel = wirt.shadowRoot || wirt.attachShadow({ mode: "open" });
   ziel.textContent = "";
+  const grundform = document.createElement("style");
+  grundform.textContent = VORSCHAU_GRUNDFORM;
+  ziel.append(grundform);
   try {
     const html = kachelBauen(karte, $("kachel-html").value);
     const el = new DOMParser().parseFromString("<!doctype html><body>" + html, "text/html").body.firstElementChild;
     if (el) ziel.append(document.importNode(el, true));
-  } catch {
-    ziel.textContent = "Diese Kachel lässt sich nicht aufräumen.";
+  } catch (e) {
+    const p = document.createElement("p");
+    p.textContent = e instanceof RangeError ? `Zu lang nach dem Aufräumen (${e.message}).` : "Diese Kachel lässt sich nicht aufräumen.";
+    ziel.append(p);
   }
 }
+
+// Grundform wie auf der Wand (bau/rahmen.html), damit die Vorschau stimmt.
+const VORSCHAU_GRUNDFORM = `
+  :host { display: block; max-width: 360px; color: #fff; font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  :host > article { position: relative; min-height: 190px; padding: 22px; border-radius: 18px; overflow: hidden;
+    background: #0A3A52; border: 1px solid rgba(40,161,215,.3); }
+  :host > article h2 { margin: 0 0 4px; font-size: 26px; }
+  :host > article p { margin: 6px 0 0; line-height: 1.45; }
+  :host > article a { color: inherit; }`;
 
 $("form-kachel").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -412,7 +445,8 @@ $("form-kachel").addEventListener("submit", async (ev) => {
     return melden(`Eine Kachel „${karte}“ gibt es schon. Zum Ändern dort auf „Bearbeiten“ klicken.`, true);
   }
   if (!html.trim()) return melden("Die Kachel ist leer.", true);
-  const r = await api("/api/admin/karten", { methode: "POST", daten: { aktion: "speichern", karte, html } });
+  const aktion = zustand.bearbeite ? "aendern" : "anlegen";
+  const r = await api("/api/admin/karten", { methode: "POST", daten: { aktion, karte, html } });
   if (abgemeldet(r)) return;
   if (!r.ok) return melden(r.daten.fehler || "Speichern hat nicht geklappt.", true);
   melden(`Kachel „${karte}“ gespeichert. Sie erscheint in wenigen Sekunden auf der Wand.`);

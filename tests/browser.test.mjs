@@ -105,6 +105,16 @@ test("Admin: anmelden, verschieben, hervorheben, löschen, neue Kachel; Wand üb
   await admin.click("#kachel-speichern");
   await admin.waitForSelector('#liste li[data-karte="info"]');
 
+  // Bearbeiten. Kachel-CSS wirkt nur in der Vorschau, nicht auf die Admin-Oberfläche.
+  await admin.click('#liste li[data-karte="info"] button:has-text("Bearbeiten")');
+  assert.equal(await admin.inputValue("#kachel-name"), "info");
+  await admin.fill("#kachel-html", `<style>button { display: none !important; } h2 { color: rgb(1, 2, 3); }</style><h2>Info neu</h2>`);
+  await admin.waitForFunction(() => document.getElementById("vorschau").shadowRoot?.querySelector("h2")?.textContent === "Info neu");
+  assert.equal(await admin.isVisible("#kachel-speichern"), true, "Admin-Knöpfe bleiben sichtbar");
+  assert.notEqual(await admin.$eval("#editor-titel", (h) => getComputedStyle(h).color), "rgb(1, 2, 3)");
+  await admin.click("#kachel-speichern");
+  await admin.waitForFunction(() => /Info neu/.test(document.querySelector('#liste li[data-karte="info"]')?.textContent || ""));
+
   // Name einer Datei-Karte ist gesperrt.
   await admin.fill("#kachel-name", vorher[3]);
   await admin.fill("#kachel-html", "<h2>x</h2>");
@@ -122,6 +132,7 @@ test("Admin: anmelden, verschieben, hervorheben, löschen, neue Kachel; Wand üb
   assert.equal(ids[0], `karte-${zweite}`, "verschobene Karte steht vorn");
   assert.ok(!ids.includes(`karte-${geloescht}`), "gelöschte Karte ist weg");
   assert.ok(ids.includes("karte-info"), "neue Kachel ist da");
+  assert.equal(await wand.$eval("#karte-info h2", (h) => h.textContent), "Info neu");
   assert.equal(await wand.$eval(`#karte-${hervor}`, (a) => a.hasAttribute("data-hervorgehoben")), true);
   assert.equal(await wand.$eval("#karte-info", (a) => a.querySelector("script, [onerror]")), null);
   assert.equal(await wand.evaluate(() => window.boese), undefined);

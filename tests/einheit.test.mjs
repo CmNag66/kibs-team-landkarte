@@ -32,6 +32,7 @@ function cookiesAus(antwort) {
 }
 
 async function anmelden(email = "admin@beispiel.de") {
+  sb.letzteMail.delete(email); // das 60-Sekunden-Limit des Nachbaus gilt hier nicht
   const code = await laden("../api/admin/code.mjs");
   await (await laden("../api/admin/anmelden.mjs")).POST(anfrage("/api/admin/anmelden", { methode: "POST", daten: { email } }));
   const r = await code.POST(anfrage("/api/admin/code", { methode: "POST", daten: { email, code: CODE } }));
@@ -47,6 +48,7 @@ beforeEach(() => {
   process.env.SUPABASE_URL = sb.url;
   process.env.SUPABASE_ANON_KEY = SCHLUESSEL;
   sb.zeilen.clear();
+  sb.letzteMail.clear();
   sb.tokenGueltigSek = 3600;
 });
 
@@ -69,6 +71,28 @@ test("kachelBauen: eingeschmuggeltes </article> schließt die Karte nicht vorzei
   assert.ok(html.indexOf('id="draussen"') < html.lastIndexOf("</article>"));
 });
 
+test("Bereinigung: <style>/<title> in SVG und MathML sind kein Rohtext (Review-Befund)", () => {
+  for (const roh of [
+    "<svg><style><img src=x onerror=alert(1)></style></svg>",
+    "<svg><title><a href=javascript:alert(1)>x</a></title></svg>",
+    "<math><style></main><div onclick=x>y</div></style></math>",
+  ]) {
+    const html = kachelBauen("neu", roh);
+    assert.doesNotMatch(html, /onerror|onclick|javascript:|<\/main>/i, roh);
+  }
+  // Echtes CSS in SVG bleibt erhalten.
+  assert.match(kachelBauen("neu", "<svg><style>.a{fill:red}</style></svg>"), /<style>\.a\{fill:red\}<\/style>/);
+});
+
+test("kachelBauen: wird die Kachel beim Aufräumen zu lang, kommt eine klare Ablehnung statt Abschneiden", () => {
+  assert.throws(() => kachelBauen("neu", "<div>".repeat(3000)), RangeError);
+  const fast = "<h2>x</h2>" + "a".repeat(19960) + "ENDE";
+  assert.throws(() => kachelBauen("neu", fast), RangeError);
+  const f = aktionUebersetzen({ aktion: "anlegen", karte: "neu", html: "<div>".repeat(3000) }).fehler;
+  assert.match(f, /zu lang/);
+  assert.match(kachelBauen("neu", "<h2>x</h2>" + "a".repeat(19000) + "ENDE"), /ENDE/);
+});
+
 test("aktionUebersetzen: gültige und ungültige Eingaben", () => {
   assert.deepEqual(aktionUebersetzen({ aktion: "reihenfolge", karten: ["b", "a"] }).zeilen, [
     { karte: "b", position: 10 },
@@ -81,10 +105,11 @@ test("aktionUebersetzen: gültige und ungültige Eingaben", () => {
   assert.ok(aktionUebersetzen({ aktion: "loeschen", karte: "../x" }).fehler);
   assert.ok(aktionUebersetzen({ aktion: "loeschen", karte: "-x" }).fehler);
   assert.ok(aktionUebersetzen({ aktion: "hervorheben", karte: "a", wert: "ja" }).fehler);
-  assert.ok(aktionUebersetzen({ aktion: "speichern", karte: "a", html: "" }).fehler);
-  assert.ok(aktionUebersetzen({ aktion: "speichern", karte: "a", html: "x".repeat(20001) }).fehler);
+  assert.ok(aktionUebersetzen({ aktion: "anlegen", karte: "a", html: "" }).fehler);
+  assert.ok(aktionUebersetzen({ aktion: "aendern", karte: "a", html: "x".repeat(20001) }).fehler);
   assert.ok(aktionUebersetzen({ aktion: "drop table" }).fehler);
-  assert.ok(aktionUebersetzen({ aktion: "speichern", karte: "ümlaut", html: "<h2>x</h2>" }).fehler);
+  assert.ok(aktionUebersetzen({ aktion: "speichern", karte: "a", html: "<h2>x</h2>" }).fehler);
+  assert.ok(aktionUebersetzen({ aktion: "anlegen", karte: "ümlaut", html: "<h2>x</h2>" }).fehler);
 });
 
 test("fuerWand: ausgeblendete Kacheln ohne HTML, HTML wird erneut aufgeräumt", () => {
@@ -134,6 +159,18 @@ test("anmelden: gleiche Antwort für bekannte und unbekannte Adressen, kein Kont
   assert.deepEqual(await a.json(), await b.json());
   assert.ok(sb.mails.includes("admin@beispiel.de"));
   assert.ok(!sb.mails.includes("niemand@beispiel.de"));
+});
+
+test("anmelden: Wartelimit bei bekannten Adressen wird nicht verraten (Review-Befund)", async () => {
+  const { POST } = await laden("../api/admin/anmelden.mjs");
+  const schicke = (email) => POST(anfrage("/api/admin/anmelden", { methode: "POST", daten: { email } }));
+  sb.letzteMail.clear();
+  await schicke("fremd@beispiel.de");
+  const zweite = await schicke("fremd@beispiel.de"); // Supabase-Nachbau antwortet hier 429
+  const unbekannt = await schicke("niemand@beispiel.de");
+  assert.equal(zweite.status, 200);
+  assert.deepEqual(await zweite.json(), await unbekannt.json());
+  sb.letzteMail.clear();
 });
 
 test("anmelden: ungültige Adresse, fremde Herkunft, Formular statt JSON", async () => {
@@ -209,8 +246,8 @@ test("karten: alle Aktionen landen in Supabase und auf der Wand", async () => {
   assert.equal((await schicke({ aktion: "reihenfolge", karten: ["ben", "anna"] })).status, 200);
   assert.equal((await schicke({ aktion: "hervorheben", karte: "anna", wert: true })).status, 200);
   assert.equal((await schicke({ aktion: "loeschen", karte: "ben" })).status, 200);
-  assert.equal((await schicke({ aktion: "speichern", karte: "neu", html: "<h2>Neu</h2><script>x</script>" })).status, 200);
-  assert.equal((await schicke({ aktion: "speichern", karte: "neu2", html: "" })).status, 400);
+  assert.equal((await schicke({ aktion: "anlegen", karte: "neu", html: "<h2>Neu</h2><script>x</script>" })).status, 200);
+  assert.equal((await schicke({ aktion: "anlegen", karte: "neu2", html: "" })).status, 400);
 
   assert.equal(sb.zeilen.get("ben").geloescht, true);
   assert.equal(sb.zeilen.get("anna").hervorgehoben, true);
@@ -226,6 +263,23 @@ test("karten: alle Aktionen landen in Supabase und auf der Wand", async () => {
   const neu = wand.karten.find((k) => k.karte === "neu");
   assert.match(neu.html, /^<article id="karte-neu">/);
   assert.equal(wand.karten.find((k) => k.karte === "ben").geloescht, true);
+});
+
+test("karten: anlegen nur mit freiem Namen, ändern nur bei Admin-Kacheln (Review-Befund)", async () => {
+  const { cookies } = await anmelden();
+  const { POST } = await laden("../api/admin/karten.mjs");
+  const schicke = (daten) => POST(anfrage("/api/admin/karten", { methode: "POST", daten, cookies }));
+  assert.equal((await schicke({ aktion: "anlegen", karte: "info", html: "<h2>A</h2>" })).status, 200);
+  assert.equal((await schicke({ aktion: "anlegen", karte: "info", html: "<h2>B</h2>" })).status, 409);
+  assert.match(sb.zeilen.get("info").html, /<h2>A<\/h2>/);
+  assert.equal((await schicke({ aktion: "aendern", karte: "info", html: "<h2>C</h2>" })).status, 200);
+  assert.match(sb.zeilen.get("info").html, /<h2>C<\/h2>/);
+  // Eine Karte aus karten/ (nur Reihenfolge gespeichert, kein HTML) lässt sich nicht überschreiben.
+  await schicke({ aktion: "reihenfolge", karten: ["anna"] });
+  assert.equal((await schicke({ aktion: "aendern", karte: "anna", html: "<h2>X</h2>" })).status, 404);
+  assert.equal((await schicke({ aktion: "anlegen", karte: "anna", html: "<h2>X</h2>" })).status, 409);
+  assert.equal(sb.zeilen.get("anna").html, null);
+  assert.equal((await schicke({ aktion: "aendern", karte: "gibtsnicht", html: "<h2>X</h2>" })).status, 404);
 });
 
 test("karten: ohne Sitzung 401, als Nicht-Admin 403, fremde Herkunft 403", async () => {
@@ -250,6 +304,18 @@ test("abmelden: Cookies weg und Erneuerungs-Token ungültig", async () => {
   assert.equal(r.status, 200);
   assert.ok(cookiesAus(r)["__Secure-wand_admin_r"].zeile.includes("Max-Age=0"));
   assert.ok(![...sb.erneuern.keys()].includes(cookies["__Secure-wand_admin_r"]));
+});
+
+test("abmelden mit abgelaufenem Token macht das Erneuerungs-Token trotzdem ungültig (Review-Befund)", async () => {
+  const { cookies } = await anmelden();
+  // Zugriffs-Token durch ein abgelaufenes ersetzen, wie nach einer Stunde Pause.
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  cookies["__Secure-wand_admin_a"] = `${b64({ alg: "HS256" })}.${b64({ email: "admin@beispiel.de", exp: Math.floor(Date.now() / 1000) - 60 })}.abgelaufen`;
+  const erneuern = cookies["__Secure-wand_admin_r"];
+  assert.ok(sb.erneuern.has(erneuern));
+  const r = await (await laden("../api/admin/abmelden.mjs")).POST(anfrage("/api/admin/abmelden", { methode: "POST", daten: {}, cookies }));
+  assert.equal(r.status, 200);
+  assert.equal([...sb.erneuern.values()].includes("admin@beispiel.de"), false);
 });
 
 test("wand: Supabase nicht erreichbar gibt 503 statt Absturz", async () => {

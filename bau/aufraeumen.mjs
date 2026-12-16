@@ -102,7 +102,10 @@ function durchgang(t) {
     aus += attr === m[3] ? ganz : `<${m[2]}${attr}>`;
     if (LEER.has(name) || VON_SELBST.has(name)) continue;
 
-    if (ROHTEXT.has(name)) {
+    // style, textarea und title sind nur in HTML Rohtext. In SVG und MathML liest der Browser
+    // ihren Inhalt als Markup, dort muss er also wie alles andere aufgeräumt werden.
+    const inFremd = offen.includes("svg") || offen.includes("math");
+    if (ROHTEXT.has(name) && !inFremd) {
       const ende = new RegExp(`</${name}\\s*>`, "gi");
       ende.lastIndex = pos;
       const e = ende.exec(t);

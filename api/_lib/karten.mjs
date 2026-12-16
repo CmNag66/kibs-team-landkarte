@@ -15,7 +15,11 @@ export function kachelBauen(karte, roh) {
   // Erst den Inhalt allein aufräumen: Ein eingeschmuggeltes </article> fällt dabei als
   // überzähliges Schluss-Tag weg und kann die Karte nicht vorzeitig schließen.
   const sauber = aufraeumen(inhalt);
-  return aufraeumen(`<article id="karte-${karte}">\n${sauber.trim()}\n</article>`);
+  const gewickelt = `<article id="karte-${karte}">\n${sauber.trim()}\n</article>`;
+  // Aufräumen kann die Kachel länger machen (fehlende Schluss-Tags werden ergänzt). Lieber
+  // ablehnen als still das Ende abschneiden.
+  if (gewickelt.length > GRENZE) throw new RangeError(`${gewickelt.length} Zeichen nach dem Aufräumen`);
+  return aufraeumen(gewickelt);
 }
 
 export function kachelPruefen(karte, roh) {
@@ -57,25 +61,30 @@ export function aktionUebersetzen(d) {
       if (!Array.isArray(liste) || liste.length === 0 || liste.length > MAX_KARTEN) return { fehler: "Ungültige Reihenfolge" };
       if (!liste.every((n) => typeof n === "string" && KARTE.test(n))) return { fehler: "Ungültiger Name in der Reihenfolge" };
       if (new Set(liste).size !== liste.length) return { fehler: "Eine Kachel kommt doppelt vor" };
-      return { zeilen: liste.map((n, i) => ({ karte: n, position: (i + 1) * 10 })) };
+      return { zeilen: liste.map((n, i) => ({ karte: n, position: (i + 1) * 10 })), modus: "upsert" };
     }
     case "hervorheben":
       if (typeof d.wert !== "boolean") return { fehler: "wert muss true oder false sein" };
-      return { zeilen: [{ karte, hervorgehoben: d.wert }] };
+      return { zeilen: [{ karte, hervorgehoben: d.wert }], modus: "upsert" };
     case "loeschen":
-      return { zeilen: [{ karte, geloescht: true }] };
+      return { zeilen: [{ karte, geloescht: true }], modus: "upsert" };
     case "wiederherstellen":
-      return { zeilen: [{ karte, geloescht: false }] };
-    case "speichern": {
+      return { zeilen: [{ karte, geloescht: false }], modus: "upsert" };
+    // anlegen: nur, wenn es den Namen noch nicht gibt. aendern: nur bestehende Admin-Kacheln.
+    case "anlegen":
+    case "aendern": {
       const problem = kachelPruefen(karte, d.html);
       if (problem) return { fehler: problem };
       let html;
       try {
         html = kachelBauen(karte, d.html);
-      } catch {
+      } catch (e) {
+        if (e instanceof RangeError) {
+          return { fehler: `Die Kachel ist nach dem Aufräumen zu lang (${e.message}, höchstens ${GRENZE}). Bitte kürzen.` };
+        }
         return { fehler: "Die Kachel lässt sich nicht aufräumen. Bitte das HTML prüfen." };
       }
-      return { zeilen: [{ karte, html }] };
+      return { zeilen: [{ karte, html }], modus: d.aktion };
     }
     default:
       return { fehler: "Unbekannte Aktion" };

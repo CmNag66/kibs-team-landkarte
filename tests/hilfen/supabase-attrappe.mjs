@@ -23,6 +23,7 @@ export function attrappeStarten({ konten = [], admins = [], tokenGueltigSek = 36
     zeilen: new Map(),
     protokoll: [],
     mails: [],
+    letzteMail: new Map(),
     aufrufe: [],
     tokenGueltigSek,
   };
@@ -59,6 +60,8 @@ export function attrappeStarten({ konten = [], admins = [], tokenGueltigSek = 36
     if (req.method === "POST" && url.pathname === "/auth/v1/otp") {
       if (koerper.create_user !== false) return antwort(400, { msg: "Test erwartet create_user: false" });
       if (!s.konten.has(koerper.email)) return antwort(422, { msg: "Signups not allowed for otp" });
+      if (s.letzteMail.get(koerper.email) > Date.now() - 60000) return antwort(429, { msg: "For security purposes, you can only request this after 60 seconds" });
+      s.letzteMail.set(koerper.email, Date.now());
       s.codes.set(koerper.email, CODE);
       s.mails.push(koerper.email);
       return antwort(200, {});
@@ -93,6 +96,23 @@ export function attrappeStarten({ konten = [], admins = [], tokenGueltigSek = 36
     }
     if (req.method === "GET" && url.pathname === "/rest/v1/wand_karten") {
       return antwort(200, [...s.zeilen.values()].sort((a, b) => a.karte.localeCompare(b.karte)));
+    }
+    if (req.method === "POST" && url.pathname === "/rest/v1/wand_karten" && !url.searchParams.has("on_conflict")) {
+      if (!istAdmin) return antwort(w.rolle === "anon" ? 401 : 403, { code: "42501" });
+      if (s.zeilen.has(koerper.karte)) return antwort(409, { code: "23505", message: "duplicate key" });
+      s.zeilen.set(koerper.karte, { position: null, hervorgehoben: false, geloescht: false, html: null, ...koerper, geaendert_von: w.email });
+      s.protokoll.unshift({ wann: new Date().toISOString(), wer: w.email, aktion: "kachel_angelegt", karte: koerper.karte });
+      return antwort(201);
+    }
+    if (req.method === "PATCH" && url.pathname === "/rest/v1/wand_karten") {
+      if (!istAdmin) return antwort(w.rolle === "anon" ? 401 : 403, { code: "42501" });
+      const karte = (url.searchParams.get("karte") || "").replace(/^eq\./, "");
+      const z = s.zeilen.get(karte);
+      if (url.searchParams.get("html") !== "not.is.null") return antwort(400, { msg: "Filter html fehlt" });
+      if (!z || z.html === null) return antwort(200, []);
+      s.zeilen.set(karte, { ...z, ...koerper, geaendert_von: w.email });
+      s.protokoll.unshift({ wann: new Date().toISOString(), wer: w.email, aktion: "kachel_geaendert", karte });
+      return antwort(200, [{ karte }]);
     }
     if (req.method === "POST" && url.pathname === "/rest/v1/wand_karten") {
       if (url.searchParams.get("on_conflict") !== "karte") return antwort(400, { msg: "on_conflict fehlt" });

@@ -4,7 +4,8 @@
 //   { aktion: "hervorheben",      karte, wert: true|false }
 //   { aktion: "loeschen",         karte }      blendet aus, löscht nichts
 //   { aktion: "wiederherstellen", karte }
-//   { aktion: "speichern",        karte, html } eigene Kachel anlegen oder ändern
+//   { aktion: "anlegen",          karte, html } eigene Kachel anlegen (Name muss frei sein)
+//   { aktion: "aendern",          karte, html } eigene Kachel ändern (nur Admin-Kacheln)
 // Geschrieben wird mit dem Login-Token der Person. Die Datenbank prüft selbst, ob sie Admin ist.
 import { fehler, herkunftPruefen, json, koerperLesen } from "../_lib/http.mjs";
 import { anfrage, konfig } from "../_lib/supabase.mjs";
@@ -44,20 +45,20 @@ export async function POST(request) {
   } catch {
     return fehler(400, "Ungültige Anfrage");
   }
-  const { zeilen, fehler: problem } = aktionUebersetzen(d);
+  const { zeilen, modus, fehler: problem } = aktionUebersetzen(d);
   if (problem) return fehler(400, problem);
 
   try {
     const s = await sitzungPruefen(k, request);
     if (s.antwort) return s.antwort;
-    // Upsert: fehlt die Zeile, wird sie angelegt, sonst werden nur die genannten Spalten geändert.
-    const r = await anfrage(k, "/rest/v1/wand_karten?on_conflict=karte", {
-      methode: "POST",
-      koerper: zeilen.length === 1 ? zeilen[0] : zeilen,
-      token: s.token,
-      prefer: "resolution=merge-duplicates,return=minimal",
-    });
+    const r = await schreiben(k, s.token, modus, zeilen);
     if (r.status === 401 || r.status === 403) return fehler(403, "Keine Berechtigung", s.cookies);
+    if (modus === "anlegen" && r.status === 409) {
+      return fehler(409, `Den Namen „${zeilen[0].karte}“ gibt es schon. Bitte einen anderen wählen.`, s.cookies);
+    }
+    if (modus === "aendern" && r.status === 200 && Array.isArray(r.daten) && r.daten.length === 0) {
+      return fehler(404, "Diese Admin-Kachel gibt es nicht (mehr)", s.cookies);
+    }
     if (r.status < 200 || r.status > 299) {
       console.error("karten POST: Status", r.status, r.daten && r.daten.code);
       return fehler(502, "Speichern hat nicht geklappt", s.cookies);
@@ -67,4 +68,28 @@ export async function POST(request) {
     console.error("karten POST:", e.message);
     return fehler(503, "Supabase ist gerade nicht erreichbar");
   }
+}
+
+function schreiben(k, token, modus, zeilen) {
+  if (modus === "anlegen") {
+    // Einfaches Einfügen: Gibt es den Namen schon, antwortet die Datenbank mit 409.
+    return anfrage(k, "/rest/v1/wand_karten", { methode: "POST", koerper: zeilen[0], token, prefer: "return=minimal" });
+  }
+  if (modus === "aendern") {
+    // Nur Zeilen mit HTML: Karten aus karten/ lassen sich so nicht überschreiben.
+    const { karte, html } = zeilen[0];
+    return anfrage(k, `/rest/v1/wand_karten?karte=eq.${karte}&html=not.is.null&select=karte`, {
+      methode: "PATCH",
+      koerper: { html },
+      token,
+      prefer: "return=representation",
+    });
+  }
+  // Upsert: fehlt die Zeile, wird sie angelegt, sonst werden nur die genannten Spalten geändert.
+  return anfrage(k, "/rest/v1/wand_karten?on_conflict=karte", {
+    methode: "POST",
+    koerper: zeilen.length === 1 ? zeilen[0] : zeilen,
+    token,
+    prefer: "resolution=merge-duplicates,return=minimal",
+  });
 }
