@@ -144,3 +144,25 @@ Die Regeln der Datenbank lassen sich gegen ein lokales Postgres prüfen (nicht g
 ```bash
 PGHOST=/pfad/zum/socket PGPORT=5432 PGUSER=postgres tests/sql/pruefen.sh
 ```
+
+## Reaktionen (👏 💡 🔥)
+
+Unter jeder Karte stehen drei Reaktionsknöpfe. Alle mit dem Gruppen-Code dürfen reagieren, ohne
+Login. Pro Gerät zählt jede Reaktion einmal und lässt sich mit einem zweiten Klick zurücknehmen.
+
+- **Einrichten:** `supabase/schema.sql` noch einmal im SQL-Editor ausführen. Das Skript ist
+  wiederholbar und legt nur die Tabelle `wand_reaktionen` und die Funktionen `reaktion_setzen` und
+  `reaktionen_lesen` dazu. Solange das nicht passiert ist, zeigt die Wand einfach keine Knöpfe.
+- **Daten:** Keine Namen, keine IP-Adressen. Der Browser bekommt einen Zufallswert als Cookie
+  (`__Secure-wand_geraet`, nur für `/api/reaktionen`); in Supabase steht davon nur ein SHA-256-Hash.
+- **Grenzen:** 300 Reaktionen pro Gerät, 50.000 insgesamt. Wer den Cookie löscht, kann erneut
+  reagieren. Das ist Applaus unter Kolleginnen und Kollegen, keine fälschungssichere Abstimmung.
+- **Zurücksetzen:** `delete from public.wand_reaktionen;` im SQL-Editor (oder `where karte = '…'`).
+
+## Regel-Check beim Bauen
+
+`bau/regelcheck.mjs` prüft bei jedem Bau jede Karte gegen die Regeln aus `CLAUDE.md`. CSS ohne
+`#karte-<name>` vorn, Keyframes ohne Präfix, `@import` und `position: fixed` werden auf der Wand
+repariert, damit keine Karte andere stört. Falsche oder doppelte ids, Links ohne `https://` und
+fremde Bilder werden gemeldet. Das Ergebnis steht unter der Wand und im Bau-Protokoll von Vercel.
+Der Bau bricht nie ab; die Dateien in `karten/` bleiben unverändert.

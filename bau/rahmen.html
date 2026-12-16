@@ -58,6 +58,18 @@
   #wand > article[data-hervorgehoben] { outline: 3px solid #FFBD59; outline-offset: 4px; box-shadow: 0 0 0 9px rgba(255,189,89,.16), 0 18px 48px rgba(255,189,89,.22); }
   @media (min-width: 640px) { #wand > article[data-hervorgehoben] { grid-column: span 2; } }
 
+  /* Regel-Check (bau/regelcheck.mjs): was beim Bauen auffiel. */
+  #pruefung { margin: -32px 0 40px; font-size: 14px; color: #A9C0CC; }
+  #pruefung > p { margin: 0; }
+  #pruefung details { padding: 14px 18px; border-radius: 14px; background: rgba(10,58,82,.5); border: 1px solid rgba(255,189,89,.35); }
+  #pruefung summary { cursor: pointer; color: #fff; }
+  #pruefung summary b { color: #FFBD59; }
+  #pruefung ul { margin: 10px 0 0; padding-left: 20px; }
+  #pruefung ul ul { margin: 4px 0 8px; }
+  #pruefung code { color: #FFBD59; }
+  #pruefung li.repariert::marker { content: "✓  "; color: #7FD8A6; }
+  #pruefung li.hinweis::marker { content: "!  "; color: #FFBD59; font-weight: 700; }
+  #pruefung details > p { margin: 10px 0 0; }
   .so { padding: 0 0 48px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
   .so div { padding: 18px; border-radius: 16px; background: rgba(10,58,82,.5); border: 1px solid rgba(40,161,215,.2); }
   .so b { color: #FFBD59; font-family: Georgia, serif; font-size: 22px; margin-right: 6px; }
@@ -91,6 +103,8 @@
   <main id="wand">
 {{KARTEN}}
   </main>
+
+  <section id="pruefung" aria-label="Regel-Check">{{PRUEFUNG}}</section>
 
   <section class="so" aria-label="So machst Du mit">
     <div><b>1</b>Einladung annehmen<p><code>github.com/CmNag66/kibs-team-landkarte/invitations</code></p></div>

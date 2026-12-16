@@ -26,6 +26,9 @@ export function attrappeStarten({ konten = [], admins = [], tokenGueltigSek = 36
     letzteMail: new Map(),
     aufrufe: [],
     tokenGueltigSek,
+    reaktionen: new Map(), // "karte|art|geraet" -> true
+    reaktionenEingerichtet: true, // false: Funktionen fehlen, wie vor dem Einspielen des Schemas
+    grenzeProGeraet: 300,
   };
 
   function sitzung(email) {
@@ -125,6 +128,33 @@ export function attrappeStarten({ konten = [], admins = [], tokenGueltigSek = 36
         s.protokoll.unshift({ wann: new Date().toISOString(), wer: w.email, aktion: Object.keys(z).filter((k) => k !== "karte").join(","), karte: z.karte });
       }
       return antwort(201);
+    }
+    // Reaktionen: gleiche Prüfungen wie reaktion_setzen / reaktionen_lesen in supabase/schema.sql.
+    if (req.method === "POST" && /^\/rest\/v1\/rpc\/reaktion(_setzen|en_lesen)$/.test(url.pathname)) {
+      if (!s.reaktionenEingerichtet) return antwort(404, { code: "PGRST202", message: "Could not find the function" });
+      const liste = [...s.reaktionen.keys()].map((k) => k.split("|"));
+      if (url.pathname.endsWith("reaktionen_lesen")) {
+        const gruppen = new Map();
+        for (const [karte, art, geraet] of liste) {
+          const g = gruppen.get(karte + "|" + art) || { karte, art, anzahl: 0, meine: false };
+          g.anzahl++;
+          if (geraet === koerper.p_geraet) g.meine = true;
+          gruppen.set(karte + "|" + art, g);
+        }
+        return antwort(200, [...gruppen.values()].sort((a, b) => (a.karte + a.art).localeCompare(b.karte + b.art)));
+      }
+      const { p_karte: karte, p_art: art, p_geraet: geraet, p_an: an } = koerper;
+      if (!/^[a-z0-9][a-z0-9-]{0,59}$/.test(karte || "") || !["applaus", "idee", "feuer"].includes(art) ||
+          !/^[0-9a-f]{64}$/.test(geraet || "") || typeof an !== "boolean") {
+        return antwort(400, { code: "22023", message: "ungültig" });
+      }
+      const schluessel = `${karte}|${art}|${geraet}`;
+      if (an && !s.reaktionen.has(schluessel)) {
+        if (liste.filter((z) => z[2] === geraet).length >= s.grenzeProGeraet) return antwort(400, { code: "P0001", message: "grenze" });
+        s.reaktionen.set(schluessel, true);
+      }
+      if (!an) s.reaktionen.delete(schluessel);
+      return antwort(200, [...s.reaktionen.keys()].filter((k) => k.startsWith(`${karte}|${art}|`)).length);
     }
     if (req.method === "GET" && url.pathname === "/rest/v1/admin_protokoll") {
       return antwort(200, istAdmin ? s.protokoll.slice(0, 30) : []);

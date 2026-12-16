@@ -119,4 +119,47 @@ do $$ begin
   end if;
 end $$;
 
+-- 8. Reaktionen: niemand kommt direkt an die Tabelle, alle über die Funktionen.
+set role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', false);
+select pg_temp.muss_scheitern($$select * from public.wand_reaktionen$$, 'anon reaktionen lesen');
+select pg_temp.muss_scheitern($$insert into public.wand_reaktionen (karte, art, geraet) values ('anna', 'feuer', repeat('a', 64))$$, 'anon reaktionen direkt');
+select pg_temp.muss_scheitern($$select public.reaktion_setzen('Anna!', 'feuer', repeat('a', 64), true)$$, 'ungültige Karte');
+select pg_temp.muss_scheitern($$select public.reaktion_setzen('anna', 'herz', repeat('a', 64), true)$$, 'ungültige Art');
+select pg_temp.muss_scheitern($$select public.reaktion_setzen('anna', 'feuer', 'kurz', true)$$, 'ungültiges Gerät');
+select pg_temp.muss_scheitern($$select public.reaktion_setzen('anna', 'feuer', repeat('a', 64), null)$$, 'an fehlt');
+do $$ begin
+  if public.reaktion_setzen('anna', 'feuer', repeat('a', 64), true) <> 1 then raise exception 'erste Reaktion'; end if;
+  if public.reaktion_setzen('anna', 'feuer', repeat('a', 64), true) <> 1 then raise exception 'doppelt gezählt'; end if;
+  if public.reaktion_setzen('anna', 'feuer', repeat('b', 64), true) <> 2 then raise exception 'zweites Gerät'; end if;
+  if (select count(*) from public.reaktionen_lesen(repeat('a', 64)) where karte = 'anna' and art = 'feuer' and anzahl = 2 and meine) <> 1 then
+    raise exception 'lesen mit meine';
+  end if;
+  if (select count(*) from public.reaktionen_lesen() where meine) <> 0 then raise exception 'meine ohne Gerät'; end if;
+  if public.reaktion_setzen('anna', 'feuer', repeat('a', 64), false) <> 1 then raise exception 'zurücknehmen'; end if;
+  if public.reaktion_setzen('anna', 'feuer', repeat('a', 64), false) <> 1 then raise exception 'doppelt zurückgenommen'; end if;
+end $$;
+reset role;
+
+-- Obergrenze pro Gerät: 300.
+insert into public.wand_reaktionen (karte, art, geraet)
+  select 'k' || g, 'applaus', repeat('c', 64) from generate_series(1, 300) g;
+set role anon;
+select pg_temp.muss_scheitern($$select public.reaktion_setzen('anna', 'idee', repeat('c', 64), true)$$, 'Grenze pro Gerät');
+do $$ begin
+  -- Zurücknehmen geht trotz Grenze, und eine bestehende Reaktion erneut setzen auch.
+  if public.reaktion_setzen('k1', 'applaus', repeat('c', 64), true) <> 1 then raise exception 'bestehende trotz Grenze'; end if;
+  if public.reaktion_setzen('k1', 'applaus', repeat('c', 64), false) <> 0 then raise exception 'zurücknehmen trotz Grenze'; end if;
+end $$;
+reset role;
+
+-- authenticated darf genauso reagieren.
+set role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"fremd@beispiel.de"}', false);
+do $$ begin
+  if public.reaktion_setzen('ben', 'idee', repeat('d', 64), true) <> 1 then raise exception 'authenticated reagiert'; end if;
+end $$;
+select pg_temp.muss_scheitern($$delete from public.wand_reaktionen$$, 'authenticated löscht direkt');
+reset role;
+
 select 'ALLE REGELN OK' as ergebnis;

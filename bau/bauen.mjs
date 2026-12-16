@@ -6,10 +6,15 @@
 // und was offen geblieben ist, wird am Ende der Karte geschlossen. Die Datei der Karte bleibt,
 // wie sie ist. Der eigentliche Schutz gegen Skripte ist die Content-Security-Policy in
 // vercel.json; das Aufräumen hier sorgt dafür, dass die Wand auch optisch ganz bleibt.
+//
+// Danach prüft bau/regelcheck.mjs die Regeln aus CLAUDE.md (CSS nur mit #karte-<name> vorn,
+// Keyframes mit Präfix, nur https-Links …), repariert, was andere Karten stören würde, und schreibt
+// das Ergebnis unter die Wand. Der Bau bricht dabei nie ab.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { aufraeumen, esc } from "./aufraeumen.mjs";
+import { kartePruefen, doppelteIds } from "./regelcheck.mjs";
 
 const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rahmen = fs.readFileSync(path.join(wurzel, "bau", "rahmen.html"), "utf8");
@@ -20,18 +25,47 @@ function ersatz(f, inhalt) {
 }
 
 const dateien = fs.readdirSync(path.join(wurzel, "karten")).filter((f) => f.endsWith(".html")).sort();
-const karten = dateien.map((f) => {
+const gebaut = dateien.map((f) => {
+  const name = path.basename(f, ".html");
   const roh = fs.readFileSync(path.join(wurzel, "karten", f), "utf8");
   let t;
+  const meldungen = [];
   try {
     t = aufraeumen(roh);
-    if (!t.includes("<article")) t = ersatz(f, t);
+    if (!t.includes("<article")) {
+      t = ersatz(f, t);
+      meldungen.push({ art: "repariert", text: "Kein <article> gefunden, Ersatzkarte eingesetzt." });
+    }
   } catch (fehler) {
-    console.warn(`${f}: ${fehler.message}, Ersatzkarte eingesetzt`);
     t = ersatz(f, "Diese Karte konnte nicht gebaut werden. Bitte die Datei prüfen.");
+    meldungen.push({ art: "repariert", text: `Ließ sich nicht aufräumen (${fehler.message}), Ersatzkarte eingesetzt.` });
   }
-  return `<!-- ${esc(f)} -->\n${t.trim()}`;
+  try {
+    const r = kartePruefen(t, name, roh);
+    t = r.html;
+    meldungen.push(...r.meldungen);
+  } catch (fehler) {
+    // Der Check selbst darf den Bau nie aufhalten.
+    meldungen.push({ art: "hinweis", text: `Regel-Check übersprungen (${fehler.message}).` });
+  }
+  return { f, name, html: t, meldungen };
 });
+for (const [name, m] of doppelteIds(gebaut)) gebaut.find((k) => k.name === name).meldungen.push(m);
+
+const karten = gebaut.map((k) => `<!-- ${esc(k.f)} -->\n${k.html.trim()}`);
+
+// Ergebnis des Regel-Checks: im Bau-Protokoll von Vercel und unter der Wand.
+const auffaellig = gebaut.filter((k) => k.meldungen.length);
+for (const k of auffaellig) for (const m of k.meldungen) console.warn(`${k.f}: [${m.art}] ${m.text}`);
+const pruefung = auffaellig.length
+  ? `<details${auffaellig.length <= 3 ? " open" : ""}><summary>Regel-Check: <b>${auffaellig.length}</b> von ${gebaut.length} Karten ` +
+    `${auffaellig.length === 1 ? "hat" : "haben"} etwas zu verbessern</summary><ul>` +
+    auffaellig
+      .map((k) => `<li><code>karten/${esc(k.f)}</code><ul>` + k.meldungen.map((m) => `<li class="${m.art}">${esc(m.text)}</li>`).join("") + "</ul></li>")
+      .join("") +
+    `</ul><p>„Repariert“ heißt: Auf der Wand ist es schon behoben, die Datei selbst ist unverändert. ` +
+    `Sag Claude Code „Mach meine Karte regelkonform“, dann wird auch die Datei korrigiert.</p></details>`
+  : `<p>Regel-Check: Alle ${gebaut.length} Karten halten sich an die Regeln. ✓</p>`;
 
 // Was Vercel beim Bauen über den letzten Push weiß: Nachricht, Person, Commit.
 const e = process.env;
@@ -50,8 +84,9 @@ const werte = {
   WER: wer ? esc("@" + wer) : "",
   SHA: esc(sha || "–"),
   ZEIT: esc(jetzt),
+  PRUEFUNG: pruefung,
 };
-const seite = rahmen.replace(/\{\{(KARTEN|ZAHL|NACHRICHT|WER|SHA|ZEIT)\}\}/g, (_, name) => werte[name]);
+const seite = rahmen.replace(/\{\{(KARTEN|ZAHL|NACHRICHT|WER|SHA|ZEIT|PRUEFUNG)\}\}/g, (_, name) => werte[name]);
 
 fs.mkdirSync(path.join(wurzel, "_site"), { recursive: true });
 fs.writeFileSync(path.join(wurzel, "_site", "index.html"), seite);
@@ -63,4 +98,4 @@ fs.mkdirSync(path.join(wurzel, "_site", "admin"), { recursive: true });
 fs.copyFileSync(path.join(wurzel, "bau", "admin.html"), path.join(wurzel, "_site", "admin", "index.html"));
 fs.copyFileSync(path.join(wurzel, "bau", "admin.js"), path.join(wurzel, "_site", "admin", "admin.js"));
 fs.copyFileSync(path.join(wurzel, "bau", "aufraeumen.mjs"), path.join(wurzel, "_site", "admin", "aufraeumen.js"));
-console.log(`${karten.length} Karten gebaut`);
+console.log(`${karten.length} Karten gebaut, Regel-Check: ${auffaellig.length} mit Meldungen`);

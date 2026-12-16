@@ -48,6 +48,11 @@ test("ohne Supabase: Wand unverändert, Admin meldet „nicht eingerichtet“", 
   const gebaut = [...readFileSync("_site/index.html", "utf8").matchAll(/^<article id="(karte-[^"]+)"/gm)].map((m) => m[1]);
   assert.ok(gebaut.length > 5);
   assert.deepEqual(await wandIds(seite), gebaut);
+  // Ohne Supabase gibt es auch keine Reaktionsknöpfe.
+  await seite.waitForTimeout(300);
+  assert.equal(await seite.$$eval("#wand wand-reaktionen", (l) => l.length), 0);
+  // Regel-Check steht unter der Wand.
+  assert.match(await seite.textContent("#pruefung"), /Regel-Check/);
   await seite.goto(`${server.url}/admin`);
   await seite.waitForSelector("#anmeldung:not([hidden])");
   assert.match(await seite.textContent("#anmeldung-meldung"), /nicht eingerichtet/);
@@ -153,6 +158,58 @@ test("Admin: anmelden, verschieben, hervorheben, löschen, neue Kachel; Wand üb
 
   await wand.context().close();
   await admin.context().close();
+});
+
+test("Reaktionen: klicken, zählen, zurücknehmen, zweites Gerät, kein Flackern beim Abgleich", async () => {
+  process.env.SUPABASE_URL = sb.url;
+  process.env.SUPABASE_ANON_KEY = SCHLUESSEL;
+  sb.reaktionen.clear();
+  const a = await neueSeite();
+  await a.waitForSelector("#wand.bereit");
+  await a.waitForSelector("#wand > article > wand-reaktionen");
+  const id = (await wandIds(a))[0];
+  // Playwright-Selektoren gehen durch offene Shadow-Roots hindurch.
+  const knopf = (art) => `#${id} > wand-reaktionen button[data-art="${art}"]`;
+  const stand = (seite, art) =>
+    seite.$eval(knopf(art), (b) => [b.getAttribute("aria-pressed"), b.querySelector(".zahl").textContent]);
+
+  // Jede Karte hat genau eine Leiste mit drei Knöpfen; die Leiste ändert nichts an den ids.
+  const leisten = await a.$$eval("#wand > article", (as) => as.map((x) => x.querySelectorAll(":scope > wand-reaktionen").length));
+  assert.ok(leisten.every((n) => n === 1));
+  assert.equal(await a.$$eval(`#${id} > wand-reaktionen`, (l) => l[0].shadowRoot.querySelectorAll("button").length), 3);
+
+  await a.click(knopf("applaus"));
+  await a.waitForFunction((s) => document.querySelector(s.split(" button")[0])?.shadowRoot
+    ?.querySelector('button[data-art="applaus"] .zahl')?.textContent === "1", knopf("applaus"));
+  assert.deepEqual(await stand(a, "applaus"), ["true", "1"]);
+  assert.match(await a.$eval(knopf("applaus"), (b) => b.getAttribute("aria-label")), /^Applaus für .+: 1$/);
+  // Cookie des Geräts ist für JavaScript unsichtbar.
+  assert.equal(await a.evaluate(() => document.cookie.includes("wand_geraet")), false);
+
+  // Zweites Gerät: sieht die 1, hat selbst nicht gedrückt, klatscht mit.
+  const b = await neueSeite();
+  await b.waitForSelector(knopf("applaus"));
+  await b.waitForFunction((s) => document.querySelector(s)?.shadowRoot, `#${id} > wand-reaktionen`);
+  assert.deepEqual(await stand(b, "applaus"), ["false", "1"]);
+  await b.click(knopf("applaus"));
+  await b.waitForFunction((s) => document.querySelector(s).shadowRoot.querySelector('button[data-art="applaus"] .zahl').textContent === "2", `#${id} > wand-reaktionen`);
+
+  // Die offene Wand von Gerät A holt die 2 beim nächsten Abgleich, ohne die Leiste neu zu bauen.
+  await a.$eval(`#${id} > wand-reaktionen`, (l) => (l.merker = 1));
+  await a.waitForFunction((s) => document.querySelector(s).shadowRoot.querySelector('button[data-art="applaus"] .zahl').textContent === "2", `#${id} > wand-reaktionen`, { timeout: 15000 });
+  assert.equal(await a.$eval(`#${id} > wand-reaktionen`, (l) => l.merker), 1, "Leiste und Karte bleiben stehen");
+  await a.screenshot({ path: process.env.SCREENSHOT_REAKTION || "/dev/null" }).catch(() => {});
+
+  // Nach dem Neuladen weiß Gerät A noch, dass es geklatscht hat, und kann zurücknehmen.
+  await a.reload();
+  await a.waitForFunction((s) => document.querySelector(s)?.shadowRoot?.querySelector('button[aria-pressed="true"]'), `#${id} > wand-reaktionen`);
+  await a.click(knopf("applaus"));
+  await a.waitForFunction((s) => document.querySelector(s).shadowRoot.querySelector('button[data-art="applaus"]').getAttribute("aria-pressed") === "false", `#${id} > wand-reaktionen`);
+  assert.deepEqual(await stand(a, "applaus"), ["false", "1"]);
+  assert.equal(sb.reaktionen.size, 1);
+
+  await a.context().close();
+  await b.context().close();
 });
 
 test("Handy (390 px): Wand und Admin ohne seitliches Scrollen", async () => {

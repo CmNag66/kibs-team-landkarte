@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { attrappeStarten, SCHLUESSEL, CODE } from "./hilfen/supabase-attrappe.mjs";
 import { aktionUebersetzen, kachelBauen, fuerWand } from "../api/_lib/karten.mjs";
 import { herkunftPruefen } from "../api/_lib/http.mjs";
+import { cssPruefen, kartePruefen, doppelteIds } from "../bau/regelcheck.mjs";
+import { aufraeumen } from "../bau/aufraeumen.mjs";
+import fs from "node:fs";
 
 const HOST = "https://wand.test";
 let sb;
@@ -50,6 +53,9 @@ beforeEach(() => {
   sb.zeilen.clear();
   sb.letzteMail.clear();
   sb.tokenGueltigSek = 3600;
+  sb.reaktionen.clear();
+  sb.reaktionenEingerichtet = true;
+  sb.grenzeProGeraet = 300;
 });
 
 // ---------------------------------------------------------------------------
@@ -322,4 +328,162 @@ test("wand: Supabase nicht erreichbar gibt 503 statt Absturz", async () => {
   process.env.SUPABASE_URL = "http://127.0.0.1:1";
   const r = await (await laden("../api/wand.mjs")).GET(anfrage("/api/wand"));
   assert.equal(r.status, 503);
+});
+
+// ---------------------------------------------------------------------------
+// Regel-Check (bau/regelcheck.mjs)
+test("Regel-Check: alle Karten in karten/ bleiben unverändert, wenn sie regelkonform sind", () => {
+  for (const f of fs.readdirSync(new URL("../karten/", import.meta.url))) {
+    if (!f.endsWith(".html")) continue;
+    const roh = fs.readFileSync(new URL(`../karten/${f}`, import.meta.url), "utf8");
+    const t = aufraeumen(roh);
+    const r = kartePruefen(t, f.slice(0, -5), roh);
+    // Was gemeldet wird, muss auch repariert sein; ohne Meldung bleibt die Karte Byte für Byte gleich.
+    if (!r.meldungen.some((m) => m.art === "repariert")) assert.equal(r.html, t, f);
+  }
+});
+
+test("Regel-Check: Selektoren ohne #karte-<name> wirken nur noch in der Karte", () => {
+  const { css, funde } = cssPruefen(
+    `body{background:pink} body.dunkel{a:1} html body .x,:root{--a:1} h2, #karte-anna p{color:red}
+     #karte-annabell p{x:1} * {margin:0} @media (max-width:600px){.rolle{display:none} #karte-anna{padding:0}}
+     #karte-anna a[href*="}"]{color:blue} #karte-anna::after{content:"a{b}"}`,
+    "karte-anna",
+  );
+  assert.match(css, /#karte-anna\{background:pink\}/);
+  assert.match(css, /#karte-anna\.dunkel\{a:1\}/);
+  assert.match(css, /#karte-anna \.x,#karte-anna\{--a:1\}/);
+  assert.match(css, /#karte-anna h2, #karte-anna p\{color:red\}/);
+  assert.match(css, /#karte-anna #karte-annabell p\{x:1\}/);
+  assert.match(css, /#karte-anna \* \{margin:0\}/);
+  assert.match(css, /@media \(max-width:600px\)\{#karte-anna \.rolle\{display:none\} #karte-anna\{padding:0\}\}/);
+  assert.match(css, /#karte-anna a\[href\*="\}"\]\{color:blue\} #karte-anna::after\{content:"a\{b\}"\}/);
+  assert.equal(funde.selektoren.length, 8);
+});
+
+test("Regel-Check: Keyframes bekommen den Namen als Präfix, @import und position: fixed fallen weg", () => {
+  const { css, funde } = cssPruefen(
+    `@import url(https://fonts.example/x.css);
+     #karte-anna{animation: wackeln 2s infinite, anna-ok 1s; position : fixed}
+     #karte-anna h2{animation-name:wackeln}
+     @keyframes wackeln{to{transform:rotate(3deg)}} @keyframes anna-ok{50%{opacity:.5}}`,
+    "karte-anna",
+  );
+  assert.doesNotMatch(css, /@import/);
+  assert.match(css, /animation: anna-wackeln 2s infinite, anna-ok 1s; position : absolute/);
+  assert.match(css, /animation-name:anna-wackeln/);
+  assert.match(css, /@keyframes anna-wackeln\{/);
+  assert.match(css, /@keyframes anna-ok\{/);
+  assert.equal(funde.importe, 1);
+  assert.equal(funde.fixed, 1);
+});
+
+test("Regel-Check: Meldungen für Skripte, falsche id, http-Links, fremde Bilder und doppelte ids", () => {
+  const roh = `<article id="karte-bob"><style>h2{color:red}</style><h2 style="position:fixed">A</h2>
+    <a href="http://beispiel.de">x</a><img src="https://example.com/a.png"><script>alert(1)</script></article>`;
+  const r = kartePruefen(aufraeumen(roh), "anna", roh);
+  const texte = r.meldungen.map((m) => m.text).join("\n");
+  assert.match(texte, /<script> entfernt/);
+  assert.match(texte, /„karte-bob“, erwartet ist „karte-anna“/);
+  assert.match(texte, /Link ohne https:\/\//);
+  assert.match(texte, /fremden Server/);
+  assert.match(texte, /position: fixed/);
+  // Gescopt wird auf die tatsächliche id, damit die Karte so aussieht, wie sie gemeint ist.
+  assert.match(r.html, /<style>#karte-bob h2\{color:red\}<\/style>/);
+  assert.match(r.html, /style="position:absolute"/);
+
+  const doppelt = doppelteIds([
+    { name: "anna", html: '<article id="karte-anna">' },
+    { name: "anna-m", html: '<article id="karte-anna">' },
+    { name: "ben", html: '<article id="karte-ben">' },
+  ]);
+  assert.deepEqual([...doppelt.keys()].sort(), ["anna", "anna-m"]);
+});
+
+test("Regel-Check: kaputtes CSS bringt den Check nicht zum Absturz", () => {
+  for (const css of ["h2{color:red", "}}}", "@media{", '"', "/* offen", "a{b:url(", "@keyframes", "#karte-anna{x:1}}h2{"]) {
+    assert.doesNotThrow(() => cssPruefen(css, "karte-anna"), css);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Reaktionen (api/reaktionen.mjs)
+const geraetAus = (antwort) => {
+  const z = antwort.headers.getSetCookie().find((c) => c.startsWith("__Secure-wand_geraet="));
+  return z ? z.split(";")[0].split("=")[1] : null;
+};
+
+test("reaktionen: ohne Supabase oder ohne eingespieltes Schema inaktiv", async () => {
+  const api = await laden("../api/reaktionen.mjs");
+  sb.reaktionenEingerichtet = false;
+  assert.deepEqual(await (await api.GET(anfrage("/api/reaktionen"))).json(), { aktiv: false });
+  const r = await api.POST(anfrage("/api/reaktionen", { methode: "POST", daten: { karte: "anna", art: "feuer", an: true } }));
+  assert.equal(r.status, 503);
+  delete process.env.SUPABASE_URL;
+  assert.deepEqual(await (await api.GET(anfrage("/api/reaktionen"))).json(), { aktiv: false });
+});
+
+test("reaktionen: setzen, zählen, zurücknehmen; Gerät per Cookie, in Supabase nur als Hash", async () => {
+  const api = await laden("../api/reaktionen.mjs");
+  const post = (daten, cookies) => api.POST(anfrage("/api/reaktionen", { methode: "POST", daten, cookies }));
+
+  const r1 = await post({ karte: "anna", art: "feuer", an: true });
+  assert.equal(r1.status, 200);
+  assert.deepEqual(await r1.json(), { karte: "anna", art: "feuer", an: true, anzahl: 1 });
+  const geraet = geraetAus(r1);
+  assert.match(geraet, /^[0-9a-f]{32}$/);
+  const zeile = r1.headers.getSetCookie().find((c) => c.startsWith("__Secure-wand_geraet="));
+  assert.match(zeile, /HttpOnly/);
+  assert.match(zeile, /Secure/);
+  assert.match(zeile, /SameSite=Strict/);
+  assert.match(zeile, /Path=\/api\/reaktionen/);
+  // Gespeichert ist nur der Hash, nie der Cookie-Wert selbst.
+  const gespeichert = [...sb.reaktionen.keys()][0].split("|")[2];
+  assert.match(gespeichert, /^[0-9a-f]{64}$/);
+  assert.notEqual(gespeichert, geraet);
+
+  const c = { "__Secure-wand_geraet": geraet };
+  // Gleiches Gerät zählt nur einmal und bekommt keinen neuen Cookie.
+  const r2 = await post({ karte: "anna", art: "feuer", an: true }, c);
+  assert.equal((await r2.json()).anzahl, 1);
+  assert.equal(geraetAus(r2), null);
+  // Ein anderes Gerät zählt dazu.
+  assert.equal((await (await post({ karte: "anna", art: "feuer", an: true })).json()).anzahl, 2);
+  await post({ karte: "ben", art: "idee", an: true }, c);
+
+  const g = await (await api.GET(anfrage("/api/reaktionen", { cookies: c }))).json();
+  assert.deepEqual(g, { aktiv: true, zaehler: { anna: { feuer: 2 }, ben: { idee: 1 } }, meine: ["anna:feuer", "ben:idee"] });
+  const fremd = await (await api.GET(anfrage("/api/reaktionen"))).json();
+  assert.deepEqual(fremd.meine, []);
+
+  assert.equal((await (await post({ karte: "anna", art: "feuer", an: false }, c)).json()).anzahl, 1);
+});
+
+test("reaktionen: ungültige Eingaben, fremde Herkunft, Formular, Obergrenze", async () => {
+  const api = await laden("../api/reaktionen.mjs");
+  const post = (daten, extra = {}) => api.POST(anfrage("/api/reaktionen", { methode: "POST", daten, ...extra }));
+  for (const daten of [
+    { karte: "Anna!", art: "feuer", an: true },
+    { karte: "anna", art: "herz", an: true },
+    { karte: "anna", art: "feuer", an: "ja" },
+    { karte: "anna", art: "feuer" },
+  ]) {
+    assert.equal((await post(daten)).status, 400, JSON.stringify(daten));
+  }
+  assert.equal((await post({ karte: "anna", art: "feuer", an: true }, { origin: "https://boese.example" })).status, 403);
+  assert.equal((await post({ karte: "anna", art: "feuer", an: true }, { typ: "text/plain" })).status, 403);
+  assert.equal(sb.reaktionen.size, 0);
+
+  sb.grenzeProGeraet = 1;
+  const r = await post({ karte: "anna", art: "feuer", an: true });
+  const c = { "__Secure-wand_geraet": geraetAus(r) };
+  const zuViel = await post({ karte: "anna", art: "idee", an: true }, { cookies: c });
+  assert.equal(zuViel.status, 429);
+});
+
+test("reaktionen: Supabase nicht erreichbar gibt 503 statt Absturz", async () => {
+  const api = await laden("../api/reaktionen.mjs");
+  process.env.SUPABASE_URL = "http://127.0.0.1:9";
+  assert.equal((await api.GET(anfrage("/api/reaktionen"))).status, 503);
+  assert.equal((await api.POST(anfrage("/api/reaktionen", { methode: "POST", daten: { karte: "anna", art: "feuer", an: true } }))).status, 503);
 });

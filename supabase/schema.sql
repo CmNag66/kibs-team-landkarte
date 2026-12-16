@@ -189,3 +189,89 @@ drop policy if exists admin_protokoll_lesen on public.admin_protokoll;
 create policy admin_protokoll_lesen on public.admin_protokoll
   for select to authenticated
   using (public.ist_admin());
+
+-- ===========================================================================
+-- Reaktionen (👏 💡 🔥) unter den Karten. Jede Person mit dem Gruppen-Code darf reagieren,
+-- angemeldet oder nicht. Gespeichert wird keine Person, nur ein Gerät: ein Zufallswert aus einem
+-- Cookie, den api/reaktionen.mjs erzeugt und hier nur als SHA-256-Hash ablegt. Er sorgt dafür,
+-- dass jedes Gerät pro Karte und Art einmal zählt und die eigene Reaktion zurücknehmen kann.
+--
+-- Die Tabelle selbst ist für niemanden direkt les- oder schreibbar. Zugang gibt es nur über die
+-- zwei Funktionen darunter, die jede Eingabe prüfen und Obergrenzen setzen. Wer einfach den
+-- Cookie löscht, kann noch einmal reagieren. Das ist so gewollt einfach: Die Wand steht hinter
+-- dem Gruppen-Code, es geht um Applaus unter Kolleginnen und Kollegen, nicht um eine Abstimmung.
+-- ===========================================================================
+create table if not exists public.wand_reaktionen (
+  karte  text not null check (karte ~ '^[a-z0-9][a-z0-9-]{0,59}$'),
+  art    text not null check (art in ('applaus', 'idee', 'feuer')),
+  geraet text not null check (geraet ~ '^[0-9a-f]{64}$'),
+  am     timestamptz not null default now(),
+  primary key (karte, art, geraet)
+);
+create index if not exists wand_reaktionen_geraet on public.wand_reaktionen (geraet);
+
+alter table public.wand_reaktionen enable row level security;
+revoke all on public.wand_reaktionen from public, anon, authenticated;
+-- Bewusst keine Policy: Ohne Policy und ohne Rechte kommt niemand direkt an die Tabelle.
+
+-- Setzt (p_an = true) oder nimmt eine Reaktion zurück (p_an = false). Gibt die neue Anzahl zurück.
+create or replace function public.reaktion_setzen(p_karte text, p_art text, p_geraet text, p_an boolean)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  anzahl integer;
+begin
+  if p_karte is null or p_karte !~ '^[a-z0-9][a-z0-9-]{0,59}$' then
+    raise exception 'ungültige Karte' using errcode = '22023';
+  end if;
+  if p_art is null or p_art not in ('applaus', 'idee', 'feuer') then
+    raise exception 'ungültige Art' using errcode = '22023';
+  end if;
+  if p_geraet is null or p_geraet !~ '^[0-9a-f]{64}$' then
+    raise exception 'ungültiges Gerät' using errcode = '22023';
+  end if;
+  if p_an is null then
+    raise exception 'an fehlt' using errcode = '22023';
+  end if;
+
+  if p_an then
+    -- Obergrenzen gegen Spielereien: 300 Reaktionen pro Gerät, 50.000 insgesamt.
+    if not exists (select 1 from public.wand_reaktionen where karte = p_karte and art = p_art and geraet = p_geraet) then
+      if (select count(*) from public.wand_reaktionen where geraet = p_geraet) >= 300
+         or (select count(*) from public.wand_reaktionen) >= 50000 then
+        raise exception 'grenze' using errcode = 'P0001', hint = 'Zu viele Reaktionen';
+      end if;
+      insert into public.wand_reaktionen (karte, art, geraet)
+      values (p_karte, p_art, p_geraet)
+      on conflict do nothing;
+    end if;
+  else
+    delete from public.wand_reaktionen where karte = p_karte and art = p_art and geraet = p_geraet;
+  end if;
+
+  select count(*) into anzahl from public.wand_reaktionen where karte = p_karte and art = p_art;
+  return anzahl;
+end;
+$$;
+
+-- Alle Zähler. meine = true, wo das Gerät p_geraet selbst reagiert hat (p_geraet darf leer sein).
+create or replace function public.reaktionen_lesen(p_geraet text default null)
+returns table (karte text, art text, anzahl integer, meine boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select r.karte, r.art, count(*)::integer, coalesce(bool_or(r.geraet = p_geraet), false)
+  from public.wand_reaktionen r
+  group by r.karte, r.art
+  order by r.karte, r.art;
+$$;
+
+revoke all on function public.reaktion_setzen(text, text, text, boolean) from public, anon, authenticated;
+revoke all on function public.reaktionen_lesen(text) from public, anon, authenticated;
+grant execute on function public.reaktion_setzen(text, text, text, boolean) to anon, authenticated;
+grant execute on function public.reaktionen_lesen(text) to anon, authenticated;
