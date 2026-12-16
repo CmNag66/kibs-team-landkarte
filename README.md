@@ -11,3 +11,9 @@ gleichzeitig bauen. Live: **https://modul4-wand.vercel.app**
 4. Claude pusht zu GitHub, Vercel baut automatisch. Nach etwa 30 Sekunden ist Deine Karte auf der Wand.
 
 Jede Person hat ihre eigene Datei. Deshalb können 30 Leute gleichzeitig pushen, ohne sich zu stören.
+
+## Admin-Bereich
+
+Unter `/admin/` können Admins Kacheln verschieben, hervorheben, ausblenden und eigene Kacheln
+hinzufügen. Anmeldung per Mail-Code, Daten in Supabase (Frankfurt). Einrichtung und
+Sicherheitskonzept: [ADMIN.md](ADMIN.md).

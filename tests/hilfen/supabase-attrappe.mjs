@@ -1,0 +1,122 @@
+// Nachbau der wenigen Supabase-Schnittstellen, die api/ benutzt, für Tests ohne echtes Projekt.
+// Die Regeln der echten Datenbank prüft tests/sql/ gegen Postgres. Hier geht es um den Ablauf:
+// Code schicken, Code prüfen, Token erneuern, abmelden, lesen und schreiben mit Admin-Prüfung.
+import http from "node:http";
+import crypto from "node:crypto";
+
+export const SCHLUESSEL = "test-anon-key";
+export const CODE = "123456";
+
+function jwt(email, gueltigSek) {
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const jetzt = Math.floor(Date.now() / 1000);
+  return `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ email, role: "authenticated", iat: jetzt, exp: jetzt + gueltigSek })}.${crypto.randomBytes(16).toString("base64url")}`;
+}
+
+export function attrappeStarten({ konten = [], admins = [], tokenGueltigSek = 3600 } = {}) {
+  const s = {
+    konten: new Set(konten),
+    admins: new Set(admins),
+    codes: new Map(), // email -> code
+    zugriff: new Map(), // access_token -> { email, exp }
+    erneuern: new Map(), // refresh_token -> email
+    zeilen: new Map(),
+    protokoll: [],
+    mails: [],
+    aufrufe: [],
+    tokenGueltigSek,
+  };
+
+  function sitzung(email) {
+    const access_token = jwt(email, s.tokenGueltigSek);
+    const refresh_token = crypto.randomBytes(12).toString("hex");
+    s.zugriff.set(access_token, { email, exp: Date.now() / 1000 + s.tokenGueltigSek });
+    s.erneuern.set(refresh_token, email);
+    return { access_token, refresh_token, token_type: "bearer", expires_in: s.tokenGueltigSek };
+  }
+
+  function wer(req) {
+    const m = /^Bearer (.+)$/.exec(req.headers.authorization || "");
+    if (!m) return { rolle: "anon" };
+    const z = s.zugriff.get(m[1]);
+    if (!z || z.exp < Date.now() / 1000) return { ungueltig: true };
+    return { rolle: "authenticated", email: z.email };
+  }
+
+  const server = http.createServer(async (req, res) => {
+    let text = "";
+    for await (const t of req) text += t;
+    const koerper = text ? JSON.parse(text) : {};
+    const url = new URL(req.url, "http://x");
+    s.aufrufe.push(`${req.method} ${url.pathname}`);
+    const antwort = (status, daten) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(daten === undefined ? "" : JSON.stringify(daten));
+    };
+    if (req.headers.apikey !== SCHLUESSEL) return antwort(401, { message: "Invalid API key" });
+
+    // --- Auth ---
+    if (req.method === "POST" && url.pathname === "/auth/v1/otp") {
+      if (koerper.create_user !== false) return antwort(400, { msg: "Test erwartet create_user: false" });
+      if (!s.konten.has(koerper.email)) return antwort(422, { msg: "Signups not allowed for otp" });
+      s.codes.set(koerper.email, CODE);
+      s.mails.push(koerper.email);
+      return antwort(200, {});
+    }
+    if (req.method === "POST" && url.pathname === "/auth/v1/verify") {
+      if (koerper.type !== "email" || s.codes.get(koerper.email) !== koerper.token) {
+        return antwort(403, { msg: "Token has expired or is invalid" });
+      }
+      s.codes.delete(koerper.email);
+      return antwort(200, { ...sitzung(koerper.email), user: { email: koerper.email } });
+    }
+    if (req.method === "POST" && url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "refresh_token") {
+      const email = s.erneuern.get(koerper.refresh_token);
+      if (!email) return antwort(400, { msg: "Invalid Refresh Token" });
+      s.erneuern.delete(koerper.refresh_token);
+      return antwort(200, sitzung(email));
+    }
+    if (req.method === "POST" && url.pathname === "/auth/v1/logout") {
+      const w = wer(req);
+      if (w.email) for (const [t, e] of s.erneuern) if (e === w.email) s.erneuern.delete(t);
+      return antwort(204);
+    }
+
+    // --- Datenbank ---
+    const w = wer(req);
+    if (w.ungueltig) return antwort(401, { code: "PGRST301", message: "JWT expired" });
+    const istAdmin = w.rolle === "authenticated" && s.admins.has(w.email);
+
+    if (req.method === "POST" && url.pathname === "/rest/v1/rpc/ist_admin") {
+      if (w.rolle !== "authenticated") return antwort(401, { code: "42501" });
+      return antwort(200, istAdmin);
+    }
+    if (req.method === "GET" && url.pathname === "/rest/v1/wand_karten") {
+      return antwort(200, [...s.zeilen.values()].sort((a, b) => a.karte.localeCompare(b.karte)));
+    }
+    if (req.method === "POST" && url.pathname === "/rest/v1/wand_karten") {
+      if (url.searchParams.get("on_conflict") !== "karte") return antwort(400, { msg: "on_conflict fehlt" });
+      if (!/resolution=merge-duplicates/.test(req.headers.prefer || "")) return antwort(400, { msg: "Prefer fehlt" });
+      if (!istAdmin) return antwort(w.rolle === "anon" ? 401 : 403, { code: "42501", message: "row-level security" });
+      const liste = Array.isArray(koerper) ? koerper : [koerper];
+      for (const z of liste) {
+        const alt = s.zeilen.get(z.karte) || { karte: z.karte, position: null, hervorgehoben: false, geloescht: false, html: null };
+        s.zeilen.set(z.karte, { ...alt, ...z, geaendert_von: w.email, geaendert_am: new Date().toISOString() });
+        s.protokoll.unshift({ wann: new Date().toISOString(), wer: w.email, aktion: Object.keys(z).filter((k) => k !== "karte").join(","), karte: z.karte });
+      }
+      return antwort(201);
+    }
+    if (req.method === "GET" && url.pathname === "/rest/v1/admin_protokoll") {
+      return antwort(200, istAdmin ? s.protokoll.slice(0, 30) : []);
+    }
+    return antwort(404, { msg: "unbekannt" });
+  });
+
+  return new Promise((fertig) => {
+    server.listen(0, "127.0.0.1", () => {
+      s.url = `http://127.0.0.1:${server.address().port}`;
+      s.stoppen = () => new Promise((r) => server.close(r));
+      fertig(s);
+    });
+  });
+}

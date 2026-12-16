@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · Die Modul-4-Wand</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: #fff; background: #021E2B; font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .innen { max-width: 1280px; margin: 0 auto; padding: 0 24px 48px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 28px 0 20px; }
+  h1 { margin: 0; font: 600 clamp(28px, 4vw, 40px)/1.1 Georgia, "Times New Roman", serif; }
+  h1 span { color: #FFBD59; }
+  h2 { margin: 0 0 12px; font: 600 22px Georgia, serif; }
+  a { color: #8FD3F2; }
+  .wer { display: flex; gap: 12px; align-items: center; color: #A9C0CC; flex-wrap: wrap; }
+  button, .knopf { min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 1px solid #28A1D7; background: transparent; color: #fff; font: inherit; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover, .knopf:hover { background: rgba(40,161,215,.15); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, li:focus-visible { outline: 3px solid #FFBD59; outline-offset: 2px; }
+  button.haupt { background: #28A1D7; color: #021E2B; font-weight: 700; border-color: #28A1D7; }
+  button.haupt:hover { background: #4DB5E3; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.klein { min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; justify-content: center; }
+  button[aria-pressed="true"] { background: #FFBD59; color: #021E2B; border-color: #FFBD59; }
+  button.gefahr { border-color: #FF8A8A; }
+  .feld { display: block; margin: 0 0 14px; }
+  .feld span { display: block; margin-bottom: 6px; color: #C9E3EE; font-size: 15px; }
+  input, textarea { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #28A1D7; background: #031A25; color: #fff; font: inherit; }
+  textarea { min-height: 280px; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; }
+  .karte-box { background: #052F42; border: 1px solid rgba(40,161,215,.3); border-radius: 16px; padding: 22px; }
+  #anmeldung { max-width: 420px; margin: 8vh auto 0; }
+  #anmeldung p { color: #C9E3EE; margin: 0 0 18px; }
+  .meldung { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: rgba(40,161,215,.15); }
+  .meldung.fehler { background: rgba(255,138,138,.15); color: #FFD0D0; }
+  .meldung:empty { display: none; }
+  #bereich { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 900px) { #bereich { grid-template-columns: 1fr; } }
+  .leiste { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .leiste h2 { margin: 0; }
+  #liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  #liste li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #0A3A52; border: 1px solid rgba(40,161,215,.25); }
+  #liste li.weg { opacity: .55; background: #06283A; }
+  #liste li.hervor { border-color: #FFBD59; box-shadow: inset 4px 0 0 #FFBD59; }
+  #liste li.zieht { opacity: .4; }
+  #liste li.ueber { outline: 2px dashed #FFBD59; }
+  .griff { cursor: grab; color: #A9C0CC; font-size: 20px; text-align: center; user-select: none; }
+  .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name small { color: #A9C0CC; }
+  .marke { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; font-size: 12px; background: rgba(255,189,89,.2); color: #FFDFA8; }
+  .knoepfe { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .hinweis { color: #A9C0CC; font-size: 14px; margin: 6px 0 14px; }
+  .hinweis code { color: #FFBD59; }
+  .vorschau-rahmen { margin-top: 16px; padding: 18px; border-radius: 14px; background: #021E2B; border: 1px dashed rgba(40,161,215,.35); }
+  .vorschau-rahmen > p { margin: 0 0 10px; color: #A9C0CC; font-size: 14px; }
+  /* Grundform wie auf der Wand (bau/rahmen.html), damit die Vorschau stimmt. */
+  #vorschau { max-width: 360px; }
+  #vorschau > article { position: relative; min-height: 190px; padding: 22px; border-radius: 18px; overflow: hidden; background: #0A3A52; border: 1px solid rgba(40,161,215,.3); color: #fff; }
+  #vorschau > article h2 { margin: 0 0 4px; font: 700 26px Inter, system-ui, sans-serif; }
+  #vorschau > article p { margin: 6px 0 0; line-height: 1.45; }
+  #vorschau > article a { color: inherit; }
+  #protokoll { margin: 0; padding: 0; list-style: none; font-size: 14px; color: #C9E3EE; }
+  #protokoll li { padding: 6px 0; border-bottom: 1px solid rgba(40,161,215,.15); }
+  #protokoll time { color: #A9C0CC; margin-right: 8px; }
+  .abschnitt { margin-top: 24px; }
+  [hidden] { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="innen">
+  <header>
+    <h1>Admin · Die Modul-4-<span>Wand.</span></h1>
+    <div class="wer">
+      <span id="wer-email"></span>
+      <a class="knopf" href="/">Zur Wand</a>
+      <button type="button" id="abmelden" hidden>Abmelden</button>
+    </div>
+  </header>
+
+  <p id="laden" class="meldung">Lade …</p>
+
+  <!-- Schritt 1 und 2: Adresse, dann Code aus der Mail -->
+  <section id="anmeldung" class="karte-box" hidden aria-labelledby="anmeldung-titel">
+    <h2 id="anmeldung-titel">Anmelden</h2>
+    <form id="form-email" novalidate>
+      <p>Gib Deine Admin-Adresse ein. Du bekommst eine Mail mit einem Code.</p>
+      <label class="feld"><span>E-Mail</span>
+        <input id="email" name="email" type="email" autocomplete="email" required maxlength="254">
+      </label>
+      <button type="submit" class="haupt">Code schicken</button>
+    </form>
+    <form id="form-code" novalidate hidden>
+      <p>Wir haben einen Code an <b id="code-an"></b> geschickt. Er gilt nur kurz.</p>
+      <label class="feld"><span>Code aus der Mail</span>
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="12" pattern="[0-9 ]*">
+      </label>
+      <button type="submit" class="haupt">Anmelden</button>
+      <button type="button" id="andere-adresse">Andere Adresse</button>
+    </form>
+    <p id="anmeldung-meldung" class="meldung" role="status" aria-live="polite"></p>
+  </section>
+
+  <div id="admin" hidden>
+    <p id="meldung" class="meldung" role="status" aria-live="polite"></p>
+    <div id="bereich">
+      <section class="karte-box" aria-labelledby="kacheln-titel">
+        <div class="leiste">
+          <h2 id="kacheln-titel">Kacheln</h2>
+          <button type="button" id="reihenfolge-speichern" class="haupt" disabled>Reihenfolge speichern</button>
+        </div>
+        <p class="hinweis">Ziehen oder mit ↑ ↓ verschieben, dann speichern. ★ hebt eine Kachel hervor.
+          Löschen blendet nur aus und lässt sich rückgängig machen.</p>
+        <ul id="liste" aria-label="Kacheln in der Reihenfolge der Wand"></ul>
+      </section>
+
+      <section class="karte-box" aria-labelledby="editor-titel">
+        <div class="leiste">
+          <h2 id="editor-titel">Neue Kachel</h2>
+          <button type="button" id="editor-neu" hidden>Neue Kachel anlegen</button>
+        </div>
+        <form id="form-kachel" novalidate>
+          <label class="feld"><span>Name (a–z, 0–9, Bindestrich)</span>
+            <input id="kachel-name" name="karte" required maxlength="60" pattern="[a-z0-9][a-z0-9\-]*" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="feld"><span>HTML und CSS</span>
+            <textarea id="kachel-html" name="html" required maxlength="20000" spellcheck="false"></textarea>
+          </label>
+          <p class="hinweis">Wie die Karten in <code>karten/</code>: ein <code>&lt;style&gt;</code>, in dem jede Regel mit
+            <code id="hinweis-id">#karte-name</code> beginnt, dazu Überschrift und Text. Kein JavaScript, keine Bilder
+            oder Schriften von fremden Servern. Höchstens 20.000 Zeichen.</p>
+          <button type="submit" class="haupt" id="kachel-speichern">Kachel speichern</button>
+        </form>
+        <div class="vorschau-rahmen">
+          <p>Vorschau (so, wie sie auf die Wand kommt)</p>
+          <div id="vorschau"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="karte-box abschnitt" aria-labelledby="protokoll-titel">
+      <h2 id="protokoll-titel">Letzte Änderungen</h2>
+      <ul id="protokoll"></ul>
+    </section>
+  </div>
+</div>
+<script type="module" src="/admin/admin.js"></script>
+</body>
+</html>
